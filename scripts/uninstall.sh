@@ -21,7 +21,7 @@ usage() {
   echo "  --delete-data      tout supprimer, sans retour possible"
   echo "  --delete-account   supprimer aussi le compte dédié et son dossier personnel"
   echo "  --yes              ne rien demander ; les données sont gardées par défaut"
-  echo "  -h,                --help afficher cette aide"
+  echo "  -h, --help  afficher cette aide"
 }
 
 # Arrête les serveurs de jeu placés dans le dossier de données du panel.

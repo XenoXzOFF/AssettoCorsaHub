@@ -32,7 +32,7 @@ usage() {
   echo "  --no-service       pas de démarrage automatique"
   echo "  --network ADRESSE  accès direct depuis le réseau, par cette IP ou ce nom"
   echo "  --yes              ne rien demander"
-  echo "  -h,                --help  afficher cette aide"
+  echo "  -h, --help  afficher cette aide"
 }
 
 while [ "$#" -gt 0 ]; do

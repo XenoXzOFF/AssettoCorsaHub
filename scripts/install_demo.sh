@@ -26,7 +26,7 @@ usage() {
   echo "  --email ADR        adresse pour Let's Encrypt, exigée avec --https --yes"
   echo "  --remove           retirer le site et sa configuration"
   echo "  --yes              ne rien demander"
-  echo "  -h,                --help     afficher cette aide"
+  echo "  -h, --help  afficher cette aide"
 }
 
 while [ "$#" -gt 0 ]; do
