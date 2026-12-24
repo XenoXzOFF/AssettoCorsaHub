@@ -1,0 +1,184 @@
+// Tableau de bord, gestion du processus, journaux et console.
+import { api, downloadUrl, stream } from "./api.js";
+import { button, bytes, card, confirmAction, date, duration, facts, h, head, select, table, toast } from "./dom.js";
+import { t } from "./i18n.js";
+import { changeVersion } from "./pages-system.js";
+
+const STATES = { running: "En ligne", starting: "Démarrage", stopped: "Arrêté", error: "Erreur" };
+const ACTIONS = {
+  server_start: "Démarrage", server_stop: "Arrêt", server_crash: "Arrêt inattendu", update: "Mise à jour",
+  repair: "Réparation", reinstall: "Réinstallation", config_saved: "Configuration enregistrée",
+  content_imported: "Contenu importé", content_deleted: "Contenu supprimé", backup_created: "Sauvegarde",
+  backup_restored: "Restauration", backup_deleted: "Sauvegarde supprimée", console: "Commande console",
+  installation_added: "Installation ajoutée", installation_removed: "Installation retirée",
+  login: "Connexion refusée", password_changed: "Mot de passe modifié",
+};
+
+const flag = (state) => h("div", { class: `flag ${state}` }, h("span", {}, t(STATES[state])));
+
+function history(operations) {
+  return table(["Date", "Opération", "Détail"], operations.map((entry) => h("tr", {},
+    h("td", {}, date(entry.created_at)), h("td", {}, t(ACTIONS[entry.action] ?? entry.action)),
+    h("td", { class: "soft break" }, entry.detail || "—"))), "Aucune opération enregistrée");
+}
+
+function controls(context) {
+  const send = (action, done) => async () => {
+    await api(`${context.base}/${action}`, { method: "POST" });
+    toast(t(done));
+  };
+  const start = button("Démarrer", send("start", "Serveur démarré"), "primary");
+  const stop = button("Arrêter", async () => {
+    if (!await confirmAction("Arrêter le serveur", t("Les joueurs connectés seront déconnectés"), { action: "Arrêter" })) return;
+    const result = await api(`${context.base}/stop`, { method: "POST" });
+    toast(t(result.graceful ? "Serveur arrêté" : "Serveur arrêté de force"));
+  });
+  const restart = button("Redémarrer", async () => {
+    if (await confirmAction("Redémarrer le serveur", t("Les joueurs connectés seront déconnectés"), { action: "Redémarrer" })) {
+      await send("restart", "Serveur redémarré")();
+    }
+  });
+  const update = (state) => {
+    const active = ["running", "starting"].includes(state);
+    start.hidden = active;
+    stop.hidden = !active;
+    restart.hidden = !active;
+  };
+  return { nodes: [start, restart, stop], update };
+}
+
+// Relie un affichage au flux d'état et le ferme en quittant la page.
+function live(context, draw) {
+  context.onLeave(stream(`${context.base}/events`, draw, (message) => toast(message, true)));
+}
+
+const exitText = (process) => {
+  if (process.state !== "error") return null;
+  return process.exit_code === null
+    ? t("Le serveur s'est arrêté sans demande, code de sortie inconnu")
+    : t("Le serveur s'est arrêté sans demande, code de sortie {code}", { code: process.exit_code });
+};
+
+export async function dashboard(context) {
+  const { base, item } = context;
+  const [first, operations] = await Promise.all([
+    api(`${base}/status`), api(`/operations?installation_id=${item.id}`)]);
+  const actions = controls(context);
+  const status = h("div", { class: "stack" });
+  const stats = h("div", { class: "stats" });
+  const details = h("div", {});
+  const stat = (label, value, note) => h("div", { class: "card stat" },
+    h("span", { class: "soft" }, t(label)), h("strong", {}, value), h("small", { class: "muted" }, note));
+  const draw = ({ process, server }) => {
+    actions.update(process.state);
+    status.replaceChildren(...[flag(process.state), exitText(process) && h("p", { class: "notice bad" }, exitText(process), " ",
+      h("a", { href: "#/logs" }, t("Voir les logs")))].filter(Boolean));
+    const active = process.state === "running";
+    stats.replaceChildren(
+      stat("Joueurs", server.live?.players ?? "—", t("sur {max} places", { max: server.max_clients ?? "—" })),
+      stat("Voitures IA", server.ai_cars, t("sur {count} voitures actives", { count: server.cars })),
+      stat("Processeur", active ? `${process.cpu_percent.toLocaleString("fr")} %` : "—", t("part de la machine entière")),
+      stat("Mémoire", active ? bytes(process.memory_bytes) : "—", t("{free} libres sur le disque", { free: bytes(server.disk_free) })));
+    details.replaceChildren(facts([
+      ["Nom", server.name],
+      ["Circuit", [server.track, server.layout].filter(Boolean).join(" · ")],
+      ["Météo", server.live?.weather ?? server.weather],
+      ["Adresse", `${server.live?.public_ip || location.hostname}:${server.udp_port ?? "—"}`],
+      ["Port HTTP", server.http_port],
+      ["En ligne depuis", active ? duration(process.uptime) : null],
+      ["Version", item.version ?? t("inconnue")],
+    ]));
+  };
+  draw(first);
+  live(context, draw);
+  return [
+    head("Dashboard", item.name, ...actions.nodes),
+    status, stats,
+    h("div", { class: "columns" }, card("Dernières opérations", history(operations.slice(0, 8))),
+      h("div", { class: "stack" }, card("Serveur", details, h("div", { class: "row" },
+ button("Mettre à jour", () => changeVersion(context, item, "update"), "small"),
+        button("Sauvegarder", async () => {
+          await api(`${base}/backups`, { method: "POST", body: { scope: "config" } });
+          toast(t("Sauvegarde créée"));
+        }, "small"),
+ h("a", { class: "btn small", href: "#/logs" }, t("Ouvrir les logs")))))),
+  ];
+}
+
+export async function management(context) {
+  const { base, item } = context;
+  const [first, system, operations] = await Promise.all([
+    api(`${base}/status`), api("/system"), api(`/operations?installation_id=${item.id}`)]);
+  const actions = controls(context);
+  const process = h("div", { class: "stack" });
+  const draw = (data) => {
+    actions.update(data.process.state);
+    process.replaceChildren(flag(data.process.state), facts([
+      ["PID", data.process.pid], ["En ligne depuis", data.process.pid ? duration(data.process.uptime) : null],
+      ["Dernier code de sortie", data.process.exit_code], ["Dernier arrêt", date(data.process.stopped_at)]]));
+  };
+  draw(first);
+  live(context, draw);
+  const services = {
+    systemd: "systemd est disponible : le panel peut démarrer avec la machine, voir la documentation",
+    launchd: "launchd est disponible : le panel peut démarrer avec la session, voir la documentation",
+    windows: "Le Planificateur de tâches peut lancer le panel à l'ouverture de session",
+  };
+  const runs = operations.filter((entry) => entry.action.startsWith("server_"));
+  return [
+    head("Gestion du serveur", item.path, ...actions.nodes),
+    h("div", { class: "columns" }, card("Historique des démarrages et arrêts", history(runs)),
+      h("div", { class: "stack" }, card("Processus", process),
+        card("Démarrage automatique", h("p", { class: "soft" },
+   t(services[system.service_manager] ?? "Aucun gestionnaire de services détecté sur ce système"))))),
+  ];
+}
+
+export async function logs({ base, onLeave }) {
+  const [list, consoleState] = await Promise.all([api(`${base}/logs`), api(`${base}/console`)]);
+  const output = h("div", { class: "log", tabindex: "0", "aria-label": t("Contenu du journal") });
+  const name = select(list.map((f) => [f.name, f.name === "sortie-panel" ? "Dernier démarrage" : f.name]), list[0]?.name,
+    { "aria-label": t("Journal") });
+  const level = select([["", "Tous les niveaux"], ["DEBUG", "DEBUG"], ["INFO", "INFO"], ["WARNING", "WARNING"], ["ERROR", "ERROR"]], "",
+    { "aria-label": t("Niveau") });
+  const search = h("input", { type: "search", placeholder: t("Rechercher"), "aria-label": t("Rechercher") });
+  const link = h("a", { class: "btn small", download: true }, t("Télécharger"));
+  let request = 0;
+  const load = async () => {
+    if (!name.value) return;
+    const current = ++request;
+    const file = `${base}/logs/${encodeURIComponent(name.value)}`;
+    link.href = downloadUrl(`${file}/download`);
+    try {
+      const lines = await api(`${file}?lines=1000&level=${level.value}&search=${encodeURIComponent(search.value)}`);
+      if (current !== request) return;
+      const atEnd = output.scrollHeight - output.scrollTop - output.clientHeight < 40;
+      output.replaceChildren(...(lines.length ? lines.map((line) => h("div", { class: line.level }, line.text))
+        : [h("div", {}, t("Aucune ligne ne correspond"))]));
+      if (atEnd) output.scrollTop = output.scrollHeight;
+    } catch (error) {
+      output.replaceChildren(h("div", { class: "ERROR" }, error.message));
+    }
+  };
+  [name, level].forEach((node) => node.addEventListener("change", load));
+  search.addEventListener("input", load);
+  await load();
+  const timer = setInterval(() => !document.hidden && load(), 3000);
+  onLeave(() => clearInterval(timer));
+
+  const command = h("input", { placeholder: "/help", "aria-label": t("Commande"), maxlength: 500 });
+  const answer = h("pre", { class: "mono break", hidden: true });
+  const send = button("Envoyer", async () => {
+    const result = await api(`${base}/console`, { method: "POST", body: { command: command.value } });
+    answer.textContent = result.output || t("Commande envoyée, sans réponse");
+    answer.hidden = false;
+  });
+  command.addEventListener("keydown", (event) => event.key === "Enter" && send.click());
+  return [
+    head("Console et logs", null, link),
+    card(null, list.length ? h("div", { class: "row" }, name, level, search)
+      : h("p", { class: "muted" }, t("Aucun journal : démarrez le serveur une première fois")), output),
+    card("Console RCON", consoleState.available ? h("div", { class: "stack" }, h("div", { class: "row" }, command, send), answer)
+      : h("p", { class: "soft" }, t("Pour activer l'interface de commande officielle, choisissez un RconPort différent de 0 dans extra_cfg.yml puis redémarrez le serveur"))),
+  ];
+}

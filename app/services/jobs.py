@@ -10,8 +10,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from app.core.errors import ConflictError, PanelError
-from app.services.installer import Progress
 from app.services.installations import NotFoundError
+from app.services.installer import Progress
 
 logger = logging.getLogger("asm.jobs")
 MAX_KEPT = 50

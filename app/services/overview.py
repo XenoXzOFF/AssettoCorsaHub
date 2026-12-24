@@ -21,7 +21,7 @@ def _read(root: Path, name: str) -> str:
 def rcon_settings(root: Path) -> tuple[int, str]:
     """Port RCON (0 si désactivé) et mot de passe administrateur."""
     try:
-        options = {item["path"]: item["value"] for item in list_options(_read(root, "extra_cfg.yml"))}
+        options = {o["path"]: o["value"] for o in list_options(_read(root, "extra_cfg.yml"))}
         port = int(options.get("RconPort") or 0)
     except (YamlError, ValueError):
         port = 0
