@@ -38,7 +38,7 @@ Pas pour le moment.
 
 ### Existe-t-il une démonstration en ligne ?
 
-Pas encore. Le mode simulation, décrit dans le [README](../README.md#essayer-sans-vrai-serveur), permet d'essayer l'interface chez vous.
+Le dépôt contient une [démo statique](../demo/README.md), qui n'est pas encore publiée. Le mode simulation, décrit dans le [README](../README.md#essayer-sans-vrai-serveur), permet d'essayer l'interface chez vous.
 
 ### Le panel envoie-t-il des données ?
 

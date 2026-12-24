@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{{ title }} · AssettoServer Manager</title>
+  <link rel="canonical" href="{{ base_url }}docs/{{ current }}">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+  <header class="top">
+    <a class="brand" href="../index.html"><img src="../favicon.svg" alt="" width="28" height="28">AssettoServer Manager</a>
+    <nav aria-label="Navigation principale">
+      <a href="../demo/">Démo</a>
+      <a href="https://github.com/XenoXzOFF/AssettoCorsaHub">GitHub</a>
+    </nav>
+  </header>
+  <main>
+    <div class="docs">
+      <aside><nav aria-label="Documentation">
+        {% for page in pages %}<a href="{{ page.url }}"{% if page.url == current %} aria-current="page"{% endif %}>{{ page.title }}</a>
+        {% endfor %}
+      </nav></aside>
+      <article id="contenu">{{ content }}</article>
+    </div>
+  </main>
+</body>
+</html>

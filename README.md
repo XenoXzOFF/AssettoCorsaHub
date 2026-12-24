@@ -88,24 +88,29 @@ Sur macOS, le panel peut servir à découvrir l'interface en mode simulation. Le
 ```powershell
 git clone https://github.com/XenoXzOFF/AssettoCorsaHub.git
 cd AssettoCorsaHub
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m app set-password
-.\.venv\Scripts\python.exe -m app
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 ```
 
-### Linux et macOS
+### Linux
 
 ```bash
 git clone https://github.com/XenoXzOFF/AssettoCorsaHub.git
 cd AssettoCorsaHub
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m app set-password
-.venv/bin/python -m app
+bash scripts/install.sh
+bash scripts/start.sh
 ```
 
-Ouvrez ensuite **<http://127.0.0.1:8420>** et connectez-vous avec le mot de passe choisi (12 caractères au minimum). Pour arrêter le panel, appuyez sur `Ctrl+C`.
+### macOS
+
+```bash
+git clone https://github.com/XenoXzOFF/AssettoCorsaHub.git
+cd AssettoCorsaHub
+bash scripts/install_macos.sh
+bash scripts/start.sh
+```
+
+Le script crée un environnement Python isolé, installe les dépendances et demande le mot de passe administrateur. Ouvrez ensuite **<http://127.0.0.1:8420>** et connectez-vous avec le mot de passe choisi (12 caractères au minimum). Pour arrêter le panel, appuyez sur `Ctrl+C`.
 
 L'installation de Python, le démarrage automatique et la désinstallation sont détaillés dans le [guide d'installation](docs/installation.md).
 
@@ -114,20 +119,16 @@ L'installation de Python, le démarrage automatique et la désinstallation sont 
 Le mode simulation propose l'interface complète avec un faux serveur et ses propres données, dans `data/simulation`. Il ne télécharge pas AssettoServer.
 
 ```powershell
-# Windows PowerShell
-$env:ASM_SIMULATION = "1"
-.\.venv\Scripts\python.exe -m app set-password
-.\.venv\Scripts\python.exe -m app
+# Windows
+powershell -ExecutionPolicy Bypass -File scripts\start.ps1 -Simulation
 ```
 
 ```bash
 # Linux et macOS
-export ASM_SIMULATION=1
-.venv/bin/python -m app set-password
-.venv/bin/python -m app
+bash scripts/start.sh --simulation
 ```
 
-Fermez le terminal pour revenir au mode normal. Il n'y a pas encore de démonstration en ligne.
+Une [démo statique](demo/README.md), sans installation ni backend, est aussi incluse dans le dépôt. Elle n'est pas encore publiée en ligne : le workflow `pages.yml` s'en chargera une fois GitHub Pages activé.
 
 ## Créer son premier serveur
 
@@ -215,18 +216,21 @@ N'ouvrez jamais le port 8420 directement sur Internet. Utilisez un VPN ou un pro
 - [x] Éditeurs INI et YAML, trafic IA
 - [x] Sauvegardes et restauration
 - [x] Authentification et mode simulation
-- [ ] Validation complète de l'interface dans un navigateur
-- [ ] Tests automatisés sous Linux, Windows et macOS
-- [ ] Scripts d'installation
-- [ ] Démonstration en ligne et page de présentation
+- [x] Interface contrôlée dans un navigateur, sur ordinateur et en largeur mobile
+- [x] Documentation, page de présentation et démo statique
+- [x] Script d'installation Windows
+- [ ] Scripts d'installation Linux et macOS : écrits, à valider
+- [ ] Tests sous Linux et macOS : workflow écrit, à exécuter
+- [ ] Mise en ligne du site et de la démo : workflow écrit, à activer
+- [ ] Releases automatiques : workflow écrit, à valider avec une première version
+- [ ] Image Docker
 - [ ] Traduction anglaise
-- [ ] Versions publiées automatiquement
 
-Les cases cochées désignent des fonctions couvertes par les tests automatisés du dépôt, exécutés sous Windows.
+Les cases cochées désignent des éléments réellement essayés sous Windows 11.
 
 ## Contribuer
 
-Les [rapports de bug et propositions](https://github.com/XenoXzOFF/AssettoCorsaHub/issues) sont les bienvenus. Lisez d'abord le [guide de contribution](docs/contributing.md).
+Les [rapports de bug et propositions](https://github.com/XenoXzOFF/AssettoCorsaHub/issues) sont les bienvenus. Lisez d'abord le [guide de contribution](CONTRIBUTING.md) et le [code de conduite](CODE_OF_CONDUCT.md). Pour une faille, suivez la [politique de sécurité](SECURITY.md). Les changements sont listés dans le [journal des modifications](CHANGELOG.md).
 
 ## Licence et remerciements
 

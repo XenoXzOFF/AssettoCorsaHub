@@ -12,7 +12,7 @@ try {
     if ($Simulation) {
         $env:ASM_SIMULATION = '1'
         & $python -m app set-password --if-missing
- if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     & $python -m app
     exit $LASTEXITCODE

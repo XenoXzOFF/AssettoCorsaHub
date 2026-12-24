@@ -15,9 +15,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-   python-version: "3.12"
-   cache: pip
-   cache-dependency-path: requirements*.txt
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
       - run: python -m pip install -r requirements-dev.txt
       - name: Syntaxe Python
         run: python -m compileall -q app scripts tests
@@ -26,6 +26,6 @@ jobs:
       - name: Syntaxe JavaScript
         run: python scripts/dev/check_js.py
       - name: Syntaxe des scripts shell
- run: shellcheck -x scripts/install.sh scripts/install_macos.sh scripts/start.sh
+        run: shellcheck -x scripts/install.sh scripts/install_macos.sh scripts/start.sh
       - name: Vitrine, documentation et démo
         run: python scripts/build_site.py dist/site

@@ -21,9 +21,9 @@ function Find-Python {
         if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { continue }
         $extra = @($candidate | Select-Object -Skip 1)
         try {
-     $path = & $name @extra -c 'import sys; print(sys.executable if sys.version_info >= (3, 11) else str())' 2>$null
-     if ($LASTEXITCODE -eq 0 -and $path) { return [string]$path }
- } catch { continue }
+            $path = & $name @extra -c 'import sys; print(sys.executable if sys.version_info >= (3, 11) else str())' 2>$null
+            if ($LASTEXITCODE -eq 0 -and $path) { return [string]$path }
+        } catch { continue }
     }
     throw 'Python 3.11 ou plus est introuvable. Installez-le avec : winget install Python.Python.3.12'
 }
@@ -45,10 +45,10 @@ try {
         Invoke-Checked $venvPython @('-m', 'app', 'set-password', '--if-missing')
     }
     if ($StartAtLogon) {
- $user = "$env:USERDOMAIN\$env:USERNAME"
+        $user = "$env:USERDOMAIN\$env:USERNAME"
         $action = New-ScheduledTaskAction -Execute $venvPython -Argument '-m app' -WorkingDirectory $root
         $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
- $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero)
+        $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero)
         Register-ScheduledTask -TaskName 'AssettoServer Manager' -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
         Write-Host 'Le panel demarrera a l''ouverture de votre session.'
     }

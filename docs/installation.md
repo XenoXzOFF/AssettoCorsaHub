@@ -51,6 +51,20 @@ cd AssettoCorsaHub
 
 Les commandes suivantes se lancent toutes depuis ce dossier.
 
+## Installation avec le script
+
+C'est la méthode conseillée. Le script effectue les étapes 3 et 5 ci-dessous. Vous pouvez le relancer sans risque : il garde le mot de passe existant.
+
+| Système | Installer | Lancer |
+| --- | --- | --- |
+| Windows | `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` | `powershell -ExecutionPolicy Bypass -File scripts\start.ps1` |
+| Linux | `bash scripts/install.sh` | `bash scripts/start.sh` |
+| macOS | `bash scripts/install_macos.sh` | `bash scripts/start.sh` |
+
+Pour lancer aussi le panel à l'ouverture de votre session, ajoutez `-StartAtLogon` sous Windows ou `--service` sous Linux et macOS.
+
+Les étapes suivantes décrivent la même installation à la main.
+
 ## 3. Installer les dépendances
 
 **Windows**
@@ -107,11 +121,21 @@ Ouvrez <http://127.0.0.1:8420>. Vous pouvez maintenant [installer AssettoServer]
 
 ## Démarrage automatique
 
-Les trois modèles ci-dessous n'ont pas encore été testés sur chaque système : adaptez les chemins et vérifiez le résultat.
+Ces méthodes n'ont pas encore été essayées en conditions réelles : vérifiez le résultat après un redémarrage.
 
-### Linux avec systemd
+### Linux, service utilisateur
 
-Cet exemple utilise un compte dédié et le dossier `/opt/assettoserver-manager`.
+`bash scripts/install.sh --service` installe un service systemd dans votre compte, sans `sudo`. Pour qu'il reste actif sans session ouverte, lancez une fois `sudo loginctl enable-linger VOTRE_COMPTE`.
+
+```bash
+systemctl --user status assettoserver-manager
+systemctl --user restart assettoserver-manager
+systemctl --user disable --now assettoserver-manager
+```
+
+### Linux, service système avec compte dédié
+
+Cette variante convient à un serveur distant. Elle utilise le dossier `/opt/assettoserver-manager`.
 
 ```bash
 sudo useradd --system --create-home --shell /usr/sbin/nologin asm
@@ -154,15 +178,11 @@ systemctl status assettoserver-manager
 
 ### Windows avec le Planificateur de tâches
 
-Dans PowerShell, depuis le dossier du panel :
-
 ```powershell
-$dossier = (Get-Location).Path
-$action = New-ScheduledTaskAction -Execute "$dossier\.venv\Scripts\python.exe" -Argument "-m app" -WorkingDirectory $dossier
-$declencheur = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
-$options = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero)
-Register-ScheduledTask -TaskName "AssettoServer Manager" -Action $action -Trigger $declencheur -Settings $options
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -StartAtLogon
 ```
+
+Selon les réglages de Windows, la création de la tâche peut demander un PowerShell administrateur. Le panel, lui, tourne avec votre compte ordinaire.
 
 Le panel démarre à l'ouverture de votre session. Gardez sa fenêtre ouverte, vous pouvez la réduire. Pour retirer la tâche :
 
@@ -172,28 +192,15 @@ Unregister-ScheduledTask -TaskName "AssettoServer Manager"
 
 ### macOS avec launchd
 
-Créez `~/Library/LaunchAgents/assettoserver-manager.plist` et remplacez `/CHEMIN/AssettoCorsaHub` :
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-<key>Label</key><string>assettoserver-manager</string>
-<key>ProgramArguments</key>
-<array>
-<string>/CHEMIN/AssettoCorsaHub/.venv/bin/python</string>
-<string>-m</string>
-<string>app</string>
-</array>
-<key>WorkingDirectory</key><string>/CHEMIN/AssettoCorsaHub</string>
-<key>RunAtLoad</key><true/>
-</dict>
-</plist>
+```bash
+bash scripts/install_macos.sh --service
 ```
 
+Pour retirer l'agent :
+
 ```bash
-launchctl load ~/Library/LaunchAgents/assettoserver-manager.plist
+launchctl unload ~/Library/LaunchAgents/assettoserver-manager.plist
+rm ~/Library/LaunchAgents/assettoserver-manager.plist
 ```
 
 ## Mettre à jour le panel

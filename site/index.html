@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>AssettoServer Manager : administrer un serveur Assetto Corsa</title>
+  <meta name="description" content="Panneau web libre pour installer, configurer et administrer un serveur Assetto Corsa avec AssettoServer.">
+  <link rel="canonical" href="@BASE_URL@">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="AssettoServer Manager">
+  <meta property="og:description" content="Installez et administrez votre serveur Assetto Corsa depuis le navigateur.">
+  <meta property="og:url" content="@BASE_URL@">
+  <meta property="og:image" content="@BASE_URL@assets/banner/social.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+  <header class="top">
+    <a class="brand" href="./"><img src="favicon.svg" alt="" width="28" height="28">AssettoServer Manager</a>
+    <nav aria-label="Navigation principale">
+      <a href="#fonctions">Fonctions</a>
+      <a href="#installation">Installation</a>
+      <a href="docs/index.html">Documentation</a>
+      <a href="https://github.com/XenoXzOFF/AssettoCorsaHub">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="contenu">
+    <section class="hero">
+      <div class="intro">
+        <h1>Votre serveur Assetto Corsa, sans éditer un fichier INI</h1>
+        <p>Un panneau web libre qui installe AssettoServer, règle le trafic IA et surveille le serveur depuis votre navigateur.</p>
+        <div class="actions">
+   <a class="btn primary" href="demo/">Essayer la démo</a>
+   <a class="btn" href="#installation">Installer</a>
+        </div>
+      </div>
+      <img class="shot" src="assets/screenshots/dashboard.png" width="1440" height="900" alt="Tableau de bord : état du serveur, joueurs, voitures IA, processeur et mémoire">
+    </section>
+    <p class="caption">Captures réelles de l'interface, avec un serveur simulé</p>
+
+    <section id="fonctions" class="feature">
+      <div>
+ <h2>Du dossier vide au serveur prêt</h2>
+        <p>L'assistant détecte votre système, télécharge la bonne archive depuis le dépôt officiel, la contrôle, puis teste l'exécutable avant de le mettre en place.</p>
+        <p>Les mises à jour et réparations commencent toujours par une sauvegarde.</p>
+      </div>
+      <img class="shot" src="assets/screenshots/assistant-installation.png" width="1440" height="900" loading="lazy" alt="Assistant d'installation avec le système détecté et le choix de la version">
+    </section>
+
+    <section class="feature flip">
+      <div>
+        <h2>Le trafic IA dans un tableau</h2>
+ <p>Filtrez les voitures par modèle ou par pilote, puis changez leur mode IA à l'unité ou par groupe.</p>
+        <p>Une voiture désactivée garde ses réglages. Les numéros restent consécutifs, comme AssettoServer l'exige.</p>
+      </div>
+      <img class="shot" src="assets/screenshots/trafic-ia.png" width="1440" height="900" loading="lazy" alt="Liste des voitures avec modèle, skin, pilote et mode IA">
+    </section>
+
+    <section class="list">
+      <h2>Le reste du quotidien</h2>
+      <dl>
+        <div><dt>Configuration</dt><dd>Formulaires et éditeurs de texte pour les fichiers INI et YAML. Commentaires et clés inconnues sont conservés.</dd></div>
+        <div><dt>Logs et console</dt><dd>Recherche, filtre par niveau et commandes RCON officielles.</dd></div>
+        <div><dt>Sauvegardes</dt><dd>Automatiques ou manuelles, avec restauration et export ZIP.</dd></div>
+        <div><dt>Contenu</dt><dd>Import contrôlé des voitures et circuits que vous possédez.</dd></div>
+        <div><dt>Plusieurs serveurs</dt><dd>Un seul panel, des réglages et sauvegardes propres à chacun.</dd></div>
+ <div><dt>Sécurité</dt><dd>Écoute locale par défaut, mot de passe Argon2id et aucun droit administrateur requis.</dd></div>
+      </dl>
+    </section>
+
+    <section id="installation" class="install">
+      <h2>Installer le panel</h2>
+      <p>Il faut Python 3.11 ou plus, et Git.</p>
+      <div class="commands">
+        <div><h3>Windows</h3><pre tabindex="0"><code>git clone https://github.com/XenoXzOFF/AssettoCorsaHub.git
+cd AssettoCorsaHub
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+powershell -ExecutionPolicy Bypass -File scripts\start.ps1</code></pre></div>
+        <div><h3>Linux</h3><pre tabindex="0"><code>git clone https://github.com/XenoXzOFF/AssettoCorsaHub.git
+cd AssettoCorsaHub
+bash scripts/install.sh
+bash scripts/start.sh</code></pre></div>
+      </div>
+      <p>Le panel s'ouvre ensuite à l'adresse <code>http://127.0.0.1:8420</code>. Le <a href="docs/installation.html">guide complet</a> couvre aussi macOS et le démarrage automatique.</p>
+      <div class="table"><table>
+        <thead><tr><th scope="col">Système</th><th scope="col">Panel</th><th scope="col">Serveur de jeu</th></tr></thead>
+        <tbody>
+          <tr><td>Windows 10 et 11</td><td>Oui</td><td>Oui</td></tr>
+          <tr><td>Linux x64 et ARM64</td><td>Oui</td><td>Oui, avec glibc</td></tr>
+          <tr><td>macOS</td><td>Oui</td><td>Non, AssettoServer n'existe pas pour macOS</td></tr>
+        </tbody>
+      </table></div>
+      <p class="muted">Le panel est en version @VERSION@. Le serveur réel a été essayé sous Windows 11 ; l'état des autres systèmes est tenu à jour dans le README.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Projet indépendant sous licence MIT, sans lien avec Kunos Simulazioni. Aucun contenu de jeu n'est fourni.</p>
+    <p><a href="docs/index.html">Documentation</a> <a href="demo/">Démo</a> <a href="https://github.com/XenoXzOFF/AssettoCorsaHub/issues">Signaler un problème</a></p>
+  </footer>
+</body>
+</html>

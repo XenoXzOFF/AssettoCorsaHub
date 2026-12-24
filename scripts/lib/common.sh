@@ -55,5 +55,5 @@ render_template() {
     *[\&\<\>%\"\\]*) die "le chemin du panel contient un caractère incompatible avec un service." ;;
   esac
   content="$(cat "$1")"
-  printf '%s\n' "${content//@ROOT@/"$ROOT"}" >"$2"
+  printf '%s\n' "${content//@ROOT@/$ROOT}" >"$2"
 }

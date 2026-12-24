@@ -68,8 +68,16 @@ Le dernier script demande Node.js. Les tests n'ont besoin ni d'Internet ni d'un 
 | `scripts/dev/try_install.py DOSSIER` | Télécharge et installe réellement AssettoServer |
 | `scripts/dev/try_server.py DOSSIER` | Démarre puis arrête réellement une installation |
 | `scripts/dev/screenshots.py` | Contrôle l'interface dans Edge ou Chrome et crée les captures |
+| `scripts/build_site.py` | Construit la vitrine, la documentation et la démo dans `dist/site` |
+| `scripts/dev/check_site.py` | Contrôle le site et la démo, puis recrée la bannière et l'image de partage |
 
-Lancez-les avec le Python de `.venv`. `screenshots.py` demande aussi `pip install playwright`.
+Lancez-les avec le Python de `.venv`. `screenshots.py` et `check_site.py` demandent aussi `pip install playwright`.
+
+## Site et démo
+
+La démo reprend les fichiers de `app/static` et remplace seulement `api.js` par `demo/api.js`. Si vous ajoutez une route utilisée par l'interface, ajoutez sa version simulée dans ce fichier.
+
+Pour publier le site, choisissez une fois **Settings > Pages > Source : GitHub Actions**. Le workflow `pages.yml` le met ensuite à jour à chaque envoi sur `main`. Le backend du panel n'est jamais publié.
 
 ## Ajouter une langue
 
@@ -83,4 +91,11 @@ Le fichier `VERSION` contient la version du panel, selon le versionnement séman
 - MINOR : nouvelle fonction ;
 - PATCH : correction.
 
-Pour préparer une version, lancez toutes les vérifications, modifiez `VERSION` et le badge du README, puis créez une étiquette Git `vX.Y.Z`. La publication automatique n'est pas encore en place.
+Pour publier une version :
+
+1. lancez toutes les vérifications ;
+2. modifiez `VERSION`, le badge du README et `CHANGELOG.md`, avec la date ;
+3. fusionnez ces changements dans `main` ;
+4. créez et envoyez l'étiquette : `git tag v0.1.0`, puis `git push origin v0.1.0`.
+
+Le workflow `release.yml` relance les tests, vérifie que l'étiquette correspond à `VERSION`, puis publie les archives, leurs sommes SHA-256 et les notes de version.

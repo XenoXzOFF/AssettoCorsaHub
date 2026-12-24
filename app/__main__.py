@@ -58,7 +58,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m app", description=__doc__)
     parser.add_argument("command", nargs="?", default="run", choices=("run", "set-password"))
     parser.add_argument(
- "--if-missing", action="store_true", help="ne rien changer si un mot de passe existe"
+        "--if-missing", action="store_true", help="ne rien changer si un mot de passe existe"
     )
     arguments = parser.parse_args()
     if arguments.command == "set-password":
