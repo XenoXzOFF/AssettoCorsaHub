@@ -2,6 +2,7 @@
 :root {
   --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325;
   --line: rgba(237, 237, 237, .1); --text: #ededed; --soft: #a1a1a6; --muted: #8d8d93; --accent: #f2c230;
+  --ease: cubic-bezier(.22, 1, .36, 1);
   --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
@@ -20,15 +21,12 @@ p { margin: 0 0 16px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 32px; padding: 20px 0; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 500; text-decoration: none; }
 .top nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
-.top nav a { color: var(--soft); text-decoration: none; padding: 8px 0; transition: color .15s; }
-.top nav a:hover { color: var(--text); }
+.top nav a { position: relative; color: var(--soft); text-decoration: none; padding: 8px 0; transition: color .15s; }
+.top nav a:hover, .top nav a[aria-current] { color: var(--text); }
 
 .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center; padding: 72px 0 32px; }
 .hero h1 { margin: 0 0 24px; font-size: clamp(36px, 4.4vw, 60px); line-height: 1.06; letter-spacing: -.02em; }
 .hero p { max-width: 34rem; color: var(--soft); font-size: 19px; line-height: 30px; }
-.intro, .hero .shot { animation: enter .4s cubic-bezier(.22, 1, .36, 1) both; }
-.hero .shot { animation-delay: .06s; }
-@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .btn { display: inline-flex; align-items: center; height: 46px; padding: 0 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); text-decoration: none; transition: background-color .15s; }
 .btn:hover { background: #2d2d30; }
@@ -44,7 +42,8 @@ p { margin: 0 0 16px; }
 
 .list { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 64px; padding: 64px 0; }
 .list dl { margin: 0; }
-.list dl div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 24px; padding: 16px 0; border-top: 1px solid var(--line); }
+.list dl div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 24px; position: relative; padding: 16px 0; }
+.list dl div::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--line); }
 .list dd { margin: 0; color: var(--soft); }
 
 .install { padding: 64px 0; }
@@ -58,13 +57,32 @@ table { width: 100%; border-collapse: collapse; }
 th { color: var(--muted); font-weight: 400; text-align: left; }
 th, td { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; padding: 32px 0; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
+footer p { margin: 0; }
+footer img { margin-right: 8px; vertical-align: -5px; }
 footer a { margin-right: 16px; }
 
 /* Documentation */
-.docs { display: grid; grid-template-columns: 220px minmax(0, 760px); gap: 64px; padding: 32px 0 64px; }
+.docs { display: grid; grid-template-columns: 220px minmax(0, 1fr) 200px; gap: 48px; padding: 32px 0 64px; }
 .docs aside nav { position: sticky; top: 24px; display: grid; gap: 2px; }
 .docs aside a { padding: 6px 12px; border-radius: 8px; color: var(--soft); text-decoration: none; font-size: 15px; line-height: 22px; }
 .docs aside a:hover, .docs aside a[aria-current] { background: var(--raised); color: var(--text); }
+.reading { min-width: 0; max-width: 760px; }
+.toc nav a { padding: 4px 12px; font-size: 14px; line-height: 20px; }
+.docs .toc a:hover, .docs .toc a.active { background: none; color: var(--text); }
+.toc .mark { position: absolute; left: 0; top: 0; width: 2px; height: 1px; background: var(--accent); transform-origin: top; }
+.pager { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); }
+.pager a { display: grid; text-decoration: none; }
+.pager small { color: var(--muted); }
+.pager .next { margin-left: auto; text-align: right; }
+
+/* Bloc de commandes et bouton de copie */
+.code { position: relative; margin-bottom: 16px; }
+.code pre { margin: 0; padding-top: 48px; }
+.copy { position: absolute; top: 8px; right: 8px; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--soft); font: 400 14px/20px inherit; font-family: inherit; cursor: pointer; }
+.copy:hover { color: var(--text); }
+.copy.done { color: var(--accent); }
+.line { display: inline-block; }
+
 article { overflow-wrap: break-word; }
 article h1 { margin: 0 0 24px; font-size: 38px; line-height: 44px; }
 article h2 { margin: 48px 0 16px; font-size: 26px; line-height: 32px; }
@@ -73,6 +91,10 @@ article img { max-width: 100%; height: auto; border: 1px solid var(--line); bord
 article li { margin: 4px 0; }
 article p code, article li code, article td code { padding: 2px 6px; border-radius: 4px; background: var(--raised); }
 
+@media (max-width: 1180px) {
+  .docs { grid-template-columns: 220px minmax(0, 1fr); }
+  .toc { display: none; }
+}
 @media (max-width: 960px) {
   .hero, .feature, .flip, .list, .docs { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .flip > div { order: 0; }
@@ -83,6 +105,79 @@ article p code, article li code, article td code { padding: 2px 6px; border-radi
 @media (max-width: 600px) {
   .top, main > *, footer { width: calc(100% - 32px); }
   .list dl div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+/* Mouvements. Chaque section a le sien, lié à ce qu'elle montre, et ne le joue
+   qu'une fois. Les états masqués exigent .js : sans script, tout est visible. */
+@property --slat { syntax: "<percentage>"; inherits: false; initial-value: 12.5%; }
+main { overflow-x: clip; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Changement de page : l'en-tête reste, le contenu se remplace. */
+  @view-transition { navigation: auto; }
+  .top { view-transition-name: top; }
+  .docs .guides { view-transition-name: guides; }
+  .reading { view-transition-name: reading; }
+  ::view-transition-old(*) { animation: leave .15s linear both; }
+  ::view-transition-new(*) { animation: arrive .3s var(--ease) both; }
+  ::view-transition-new(reading) { animation: arrive .4s var(--ease) both, slide-up .4s var(--ease) both; }
+  @keyframes leave { to { opacity: 0; } }
+  @keyframes arrive { from { opacity: 0; } }
+  @keyframes slide-up { from { transform: translateY(16px); } }
+
+  /* Accueil : le titre sort mot à mot de sa ligne, la capture monte derrière. */
+  .word { display: inline-block; overflow: clip; overflow-clip-margin: .08em; padding-bottom: .12em; margin-bottom: -.12em; vertical-align: top; }
+  .word > span { display: inline-block; animation: word .7s var(--ease) calc(var(--i) * 45ms) backwards; }
+  @keyframes word { from { transform: translateY(115%); } }
+  .js .intro > p { animation: arrive .6s linear .35s backwards; }
+  .js .actions { animation: arrive .5s linear .5s backwards, slide-up .5s var(--ease) .5s backwards; }
+  .js .hero .shot { animation: arrive .5s linear .15s backwards, rise .9s var(--ease) .15s backwards; }
+  @keyframes rise { from { transform: translateY(56px); } }
+
+  /* Installation : la capture se remplit de gauche à droite, comme un téléchargement. */
+  .js .feature:not(.flip) .shot { clip-path: inset(0 100% 0 0 round 12px); transition: clip-path 1.1s var(--ease); }
+  .js .feature:not(.flip).seen .shot { clip-path: inset(0 round 12px); }
+  .js .feature:not(.flip) h2, .js .feature:not(.flip) p { opacity: 0; transform: translateY(12px); transition: opacity .5s linear, transform .5s var(--ease); }
+  .js .feature:not(.flip) p { transition-delay: .1s; }
+  .js .feature.seen h2, .js .feature.seen p { opacity: 1; transform: none; }
+
+  /* Trafic : la capture s'ouvre rangée par rangée, comme les lignes du tableau. */
+  .js .flip .shot { --slat: 0%; mask-image: repeating-linear-gradient(#000 0 var(--slat), transparent var(--slat) 12.5%); transition: --slat .9s var(--ease); }
+  .js .flip.seen .shot { --slat: 12.5%; }
+  .js .flip > div { opacity: 0; transform: translateX(32px); transition: opacity .6s linear, transform .7s var(--ease); }
+  .js .flip.seen > div { opacity: 1; transform: none; }
+
+  /* Liste : chaque filet se trace, puis son texte apparaît. */
+  .js .list dl div::before { transform: scaleX(0); transform-origin: left; transition: transform .7s var(--ease) calc(var(--i) * 80ms); }
+  .js .list dt, .js .list dd { opacity: 0; transition: opacity .5s linear calc(var(--i) * 80ms + .2s); }
+  .js .list.seen dl div::before { transform: none; }
+  .js .list.seen dt, .js .list.seen dd { opacity: 1; }
+
+  /* Commandes : écrites l'une après l'autre, dans l'ordre où on les lance. */
+  .js .commands .line { clip-path: inset(0 100% 0 0); transition: clip-path .5s linear calc(var(--i) * .35s); }
+  .js .commands.seen .line { clip-path: inset(0); }
+  .js .install tr { opacity: 0; transition: opacity .5s linear calc(var(--i, 0) * .12s); }
+  .js .install .seen tr { opacity: 1; }
+
+  /* Le drapeau du projet s'agite au survol du nom et à l'arrivée en bas de page. */
+  .brand:hover img, .js footer.seen img { animation: wave .9s var(--ease); }
+  @keyframes wave { 25% { transform: rotate(-9deg); } 50% { transform: rotate(6deg); } 75% { transform: rotate(-3deg); } }
+
+  /* Retours sur les commandes de la page */
+  .top nav a::after { content: ""; position: absolute; inset: auto 0 4px; height: 1px; background: var(--accent); transform: scaleX(0); transform-origin: right; transition: transform .3s var(--ease); }
+  .top nav a:hover::after, .top nav a[aria-current]::after { transform: none; transform-origin: left; }
+  .btn { transition: background-color .15s var(--ease), transform .15s var(--ease); }
+  .btn:active, .copy:active { transform: scale(.98); }
+  .copy { transition: color .15s var(--ease), transform .15s var(--ease); }
+  .docs aside a { transition: background-color .15s var(--ease), color .15s var(--ease); }
+  .toc .mark { transition: transform .3s var(--ease); }
+  .pager span { transition: transform .25s var(--ease); }
+  .pager .next:hover span { transform: translateX(4px); }
+  .pager .back:hover span { transform: translateX(-4px); }
+
+  /* Avancement de la lecture, là où le navigateur sait le lier au défilement. */
+  @supports (animation-timeline: scroll()) {
+    body::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 3; height: 2px; background: var(--accent); transform-origin: left; animation: progress linear both; animation-timeline: scroll(root); }
+    @keyframes progress { from { transform: scaleX(0); } }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

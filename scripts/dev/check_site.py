@@ -21,8 +21,21 @@ from build_site import ORDER, build  # noqa: E402
 from playwright.sync_api import Browser, Page, sync_playwright  # noqa: E402
 
 DEMO_PAGES = (
-    "dashboard installations install server logs traffic config content backups settings security"
+    "dashboard installations install server logs traffic config content backups settings "
+    "security docs"
 ).split()
+
+# Fait défiler la page entière, puis compte les blocs qui ne sont pas apparus.
+REVEAL_ALL = """async () => {
+                const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
+                for (let y = 0; y <= document.documentElement.scrollHeight; y += 450) {
+    window.scrollTo({ top: y, behavior: "instant" });
+    await wait(60);
+                }
+                const blocks = ".feature, .list, .commands, .install .table, footer";
+                const all = [...document.querySelectorAll(blocks)];
+  return all.filter((block) => !block.matches(".seen")).length;
+}"""
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -76,6 +89,11 @@ def exercise_demo(page: Page, base: str, problems: list[str]) -> None:
             page.wait_for_timeout(250)
         errors = page.locator(".notice.bad:visible").all_inner_texts()
         problems.extend(f"démo {name} : {text}" for text in errors)
+    page.locator(".guide-list").get_by_role("link", name="Trafic IA").click()
+    page.locator(".page h1", has_text="trafic").wait_for()
+    page.get_by_label("Rechercher dans les guides").fill("caddy")
+    if page.locator(".guide-list a:visible").count() not in range(1, len(ORDER)):
+        problems.append("démo : la recherche dans les guides ne filtre pas")
     page.evaluate("location.hash = '#/traffic'")
     page.get_by_role("button", name="Ajouter une voiture").click()
     page.locator("dialog").get_by_label("Modèle").fill("demo_bus")
@@ -121,6 +139,9 @@ def main(argv: list[str]) -> int:
             page.set_viewport_size({"width": width, "height": 900})
             for path in ("", *(f"docs/{name}.html" for name in ORDER)):
                 page.goto(f"{base}/{path}")
+                hidden = page.evaluate(REVEAL_ALL)
+                if hidden:
+                    problems.append(f"/{path} : {hidden} éléments restent masqués")
                 actual = page.evaluate("document.documentElement.scrollWidth")
                 if actual > width:
                     problems.append(f"/{path} déborde : {actual} px pour {width}")

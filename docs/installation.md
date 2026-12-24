@@ -4,7 +4,7 @@ Le panel s'installe dans un environnement Python isolé. Il n'a pas besoin de dr
 
 ## 1. Installer Python et Git
 
-Il faut Python 3.11 ou plus. Vérifiez avec `python --version` ou `python3 --version`.
+Git suffit si vous utilisez le script d'installation : il installe Python lorsqu'il manque, avec `winget` sous Windows et Homebrew sous macOS. Pour une installation à la main, il faut Python 3.11 ou plus. Vérifiez avec `python --version` ou `python3 --version`.
 
 **Windows**
 
@@ -70,7 +70,6 @@ Sur un serveur où vous êtes connecté en root, lancez `bash scripts/install.sh
 | Question | Choix |
 | --- | --- |
 | Compte | Compte dédié, `asm` par défaut (recommandé), ou root |
-| Python | Installation automatique s'il manque, avec `apt`, `dnf` ou `pacman` |
 | Accès | Tunnel SSH (recommandé), ou accès direct par le réseau en HTTP |
 | Mot de passe | Celui du panel, 12 caractères au minimum |
 | Démarrage | Service système, lancé avec la machine |
@@ -81,6 +80,8 @@ Sur un serveur où vous êtes connecté en root, lancez `bash scripts/install.sh
 | Droits | Le compte n'écrit que dans `data` | Toute la machine |
 
 Le dossier cloné sert ensuite aux mises à jour : gardez-le.
+
+Avant d'installer le panel, le script vérifie chaque dépendance et installe aussitôt celles qui manquent, avec `apt`, `dnf` ou `pacman` : Python 3.11 ou plus et son module venv, Git, tar, OpenSSL, les certificats HTTPS et la bibliothèque C++. Avec un compte ordinaire, il passe par `sudo` pour ces paquets seulement. AssettoServer contient déjà .NET : il n'y a rien d'autre à installer pour lui.
 
 Pour une installation sans question, sauf le mot de passe :
 

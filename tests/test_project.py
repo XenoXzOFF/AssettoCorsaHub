@@ -1,6 +1,7 @@
 """Site statique, workflows, services et notes de version."""
 
 import importlib.util
+import json
 import plistlib
 import re
 from pathlib import Path
@@ -46,6 +47,29 @@ def test_demo_cannot_reach_a_backend(site):
     script = (site / "demo/static/js/api.js").read_text("utf-8")
     assert not re.search(r"\b(fetch|EventSource|XMLHttpRequest|WebSocket)\b", script)
     assert "connect-src 'none'" in (site / "demo/index.html").read_text("utf-8")
+
+
+def test_demo_contains_every_guide(site):
+    text = (site / "demo/static/js/demo-docs-data.js").read_text("utf-8")
+    guides = json.loads(text.removeprefix("export const guides = ").rstrip(";\n"))
+    pages = {guide["name"]: guide["html"] for guide in guides}
+    assert set(pages) == {path.stem for path in (ROOT / "docs").glob("*.md")}
+    checked = 0
+    for name, html in pages.items():
+        for target, anchor in re.findall(r'href="#/docs/([\w-]+)(?:/([^"]+))?"', html):
+            assert target in pages, f"{name} : {target}"
+            assert not anchor or f'id="{anchor}"' in pages[target], f"{name} : {anchor}"
+            checked += 1
+        assert ".md" not in "".join(re.findall(r'href="(#[^"]*)"', html))
+        # La démo interdit les styles en ligne.
+        assert "style=" not in html, name
+    assert checked > 30
+
+
+def test_every_page_has_a_copyright(site):
+    for page in [site / "index.html", *(site / "docs").glob("*.html")]:
+        assert "© 2026 XenoXzOFF" in page.read_text("utf-8"), page.name
+    assert "© 2026 XenoXzOFF" in (site / "demo/static/js/main.js").read_text("utf-8")
 
 
 def test_demo_api_has_the_same_exports(site):

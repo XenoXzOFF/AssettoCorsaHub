@@ -16,6 +16,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
+  <script src="site.js"></script>
 </head>
 <body>
   <a class="skip" href="#contenu">Aller au contenu</a>
@@ -75,7 +76,7 @@
 
     <section id="installation" class="install">
       <h2>Installer le panel</h2>
-      <p>Il faut Python 3.11 ou plus, et Git.</p>
+      <p>Il suffit d'avoir Git. Le script vérifie les autres dépendances et installe celles qui manquent.</p>
       <div class="commands">
         <div><h3>Windows</h3><pre tabindex="0"><code>git clone https://github.com/XenoXzOFF/AssettoCorsaHub.git
 cd AssettoCorsaHub
@@ -86,6 +87,7 @@ cd AssettoCorsaHub
 bash scripts/install.sh
 bash scripts/start.sh</code></pre></div>
       </div>
+      <p>Sous Linux en root, le script propose un compte dédié ou root, puis démarre le panel avec la machine.</p>
       <p>Le panel s'ouvre ensuite à l'adresse <code>http://127.0.0.1:8420</code>. Le <a href="docs/installation.html">guide complet</a> couvre aussi macOS et le démarrage automatique.</p>
       <div class="table"><table>
         <thead><tr><th scope="col">Système</th><th scope="col">Panel</th><th scope="col">Serveur de jeu</th></tr></thead>
@@ -100,7 +102,7 @@ bash scripts/start.sh</code></pre></div>
   </main>
 
   <footer>
-    <p>Projet indépendant sous licence MIT, sans lien avec Kunos Simulazioni. Aucun contenu de jeu n'est fourni.</p>
+    <p><img src="favicon.svg" alt="" width="20" height="20">© 2026 XenoXzOFF, sous licence MIT. Projet indépendant, sans lien avec Kunos Simulazioni. Aucun contenu de jeu n'est fourni.</p>
     <p><a href="docs/index.html">Documentation</a> <a href="demo/">Démo</a> <a href="https://github.com/XenoXzOFF/AssettoCorsaHub/issues">Signaler un problème</a></p>
   </footer>
 </body>

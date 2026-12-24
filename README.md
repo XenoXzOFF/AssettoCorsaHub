@@ -100,7 +100,7 @@ cd AssettoCorsaHub
 bash scripts/install.sh
 ```
 
-Lancé en root (ou avec `sudo`), le script demande s'il faut créer un **compte dédié** (recommandé) ou utiliser **root**. Il installe Python si besoin, règle l'accès au panel et propose le démarrage automatique. Lancé avec un compte ordinaire, il installe le panel dans ce compte ; démarrez-le ensuite avec `bash scripts/start.sh`.
+Lancé en root (ou avec `sudo`), le script demande s'il faut créer un **compte dédié** (recommandé) ou utiliser **root**. Il vérifie toutes les dépendances, installe celles qui manquent, règle l'accès au panel et propose le démarrage automatique. Lancé avec un compte ordinaire, il installe le panel dans ce compte ; démarrez-le ensuite avec `bash scripts/start.sh`.
 
 Sur un serveur distant, le script affiche la commande du tunnel SSH à ouvrir depuis votre ordinateur.
 
@@ -131,7 +131,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1 -Simulation
 bash scripts/start.sh --simulation
 ```
 
-Une [démo statique](demo/README.md), sans installation ni backend, est aussi incluse dans le dépôt. Elle n'est pas encore publiée en ligne : le workflow `pages.yml` s'en chargera une fois GitHub Pages activé.
+Une [démo statique](demo/README.md), sans installation ni backend, est aussi incluse dans le dépôt, avec tous les guides dans sa page **Documentation**. Elle n'est pas encore publiée en ligne : suivez [Mettre en ligne le site et la démo](docs/demo-site.md).
 
 ## Créer son premier serveur
 
@@ -185,6 +185,7 @@ Sous Windows, remplacez `.venv/bin/python` par `.\.venv\Scripts\python.exe`. La 
 | [Éditeurs](docs/config-editors.md) | Fichiers INI et YAML |
 | [Sauvegardes](docs/backups.md) | Création, restauration, conservation |
 | [Sécurité](docs/security.md) | Protections, permissions et HTTPS |
+| [Site et démo](docs/demo-site.md) | GitHub Pages ou votre propre serveur |
 | [Dépannage](docs/troubleshooting.md) | Problèmes fréquents |
 | [FAQ](docs/faq.md) | Questions courantes |
 | [API REST](docs/api.md) | Toutes les routes |
@@ -239,6 +240,6 @@ Les [rapports de bug et propositions](https://github.com/XenoXzOFF/AssettoCorsaH
 
 ## Licence et remerciements
 
-Projet distribué sous [licence MIT](LICENSE).
+© 2026 XenoXzOFF. Projet distribué sous [licence MIT](LICENSE).
 
 Merci à l'équipe d'[AssettoServer](https://github.com/compujuckel/AssettoServer), sans qui ce panel n'aurait pas d'objet, et aux projets FastAPI, Uvicorn, Pydantic, PyYAML, psutil, HTTPX et argon2-cffi.

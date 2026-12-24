@@ -8,24 +8,41 @@
   <link rel="canonical" href="{{ base_url }}docs/{{ current }}">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
+  <script src="../site.js"></script>
 </head>
 <body>
   <a class="skip" href="#contenu">Aller au contenu</a>
   <header class="top">
     <a class="brand" href="../index.html"><img src="../favicon.svg" alt="" width="28" height="28">AssettoServer Manager</a>
     <nav aria-label="Navigation principale">
+      <a href="index.html" aria-current="true">Documentation</a>
       <a href="../demo/">Démo</a>
       <a href="https://github.com/XenoXzOFF/AssettoCorsaHub">GitHub</a>
     </nav>
   </header>
   <main>
     <div class="docs">
-      <aside><nav aria-label="Documentation">
+      <aside class="guides"><nav aria-label="Guides">
         {% for page in pages %}<a href="{{ page.url }}"{% if page.url == current %} aria-current="page"{% endif %}>{{ page.title }}</a>
         {% endfor %}
       </nav></aside>
-      <article id="contenu">{{ content }}</article>
+      <div class="reading">
+        <article id="contenu">{{ content }}</article>
+        <nav class="pager" aria-label="Guide précédent et suivant">
+   {% if previous %}<a class="back" href="{{ previous.url }}"><small>Précédent</small><span>{{ previous.title }}</span></a>{% endif %}
+   {% if next %}<a class="next" href="{{ next.url }}"><small>Suivant</small><span>{{ next.title }}</span></a>{% endif %}
+        </nav>
+      </div>
+      {% if toc|length > 1 %}<aside class="toc"><nav aria-label="Sur cette page">
+        <span class="mark" aria-hidden="true"></span>
+ {% for entry in toc %}<a href="#{{ entry.id }}">{{ entry.name|safe }}</a>
+ {% endfor %}
+      </nav></aside>{% endif %}
     </div>
   </main>
+  <footer>
+    <p><img src="../favicon.svg" alt="" width="20" height="20">© 2026 XenoXzOFF, sous licence MIT. Projet indépendant, sans lien avec Kunos Simulazioni.</p>
+    <p><a href="../index.html">Accueil</a> <a href="../demo/">Démo</a> <a href="https://github.com/XenoXzOFF/AssettoCorsaHub/issues">Signaler un problème</a></p>
+  </footer>
 </body>
 </html>

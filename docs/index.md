@@ -20,6 +20,7 @@ AssettoServer Manager est un panneau web qui installe et administre des serveurs
 
 - [Configuration](configuration.md)
 - [Sécurité et accès distant](security.md)
+- [Mettre en ligne le site et la démo](demo-site.md)
 
 ## Développer
 

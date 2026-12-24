@@ -16,5 +16,8 @@ Ce fichier suit le [versionnement sémantique](https://semver.org/lang/fr/). Il 
 - Compte administrateur protégé par Argon2id, sessions et CSRF.
 - Mode simulation et démonstration statique.
 - Scripts d'installation pour Windows, Linux et macOS.
-- Installation Linux en root : compte dédié ou root au choix, Python installé si besoin, service système.
+- Installation Linux en root : compte dédié ou root au choix, service système.
+- Vérification des dépendances et installation automatique de celles qui manquent.
+- Page Documentation dans la démo, sommaire et navigation entre guides sur le site.
+- Animations de l'interface et du site, désactivées si le système demande moins de mouvement.
 - Documentation en français.
