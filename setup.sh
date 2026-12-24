@@ -16,7 +16,7 @@
 #     détectée dans le projet, demandée, ou provoque un arrêt explicite.
 #
 # Codes de sortie :
-#   0 succès  5 conflit ou verrou indisponible
+#   0 succès, 5 conflit ou verrou indisponible
 #   1 erreur générale       6 sauvegarde ou restauration échouée
 #   2 argument invalide     7 healthcheck échoué
 #   3 prérequis manquant           8 rollback effectué ou requis
@@ -175,7 +175,7 @@ read_settings_file() {
     case "$key" in
       AC_PANEL_USER | AC_PANEL_SERVICE | AC_PANEL_HOME | AC_PANEL_DATA)
         if [[ $mode != force && -v $key && ${!key} != "$value" ]]; then
-   die "$EX_CONFLICT" "$key vaut déjà « $value » pour cette installation et ne peut pas être modifié."
+          die "$EX_CONFLICT" "$key vaut déjà « $value » pour cette installation et ne peut pas être modifié."
         fi
         ;;
     esac
@@ -393,8 +393,14 @@ cleanup() {
     error "Cause de l'échec : étape « $CURRENT_STEP » (code $code)."
     case "$kind" in
       install) rollback_install ;;
-      update) rollback_update; code="$EX_ROLLBACK" ;;
-      restore) rollback_restore; code="$EX_ROLLBACK" ;;
+      update)
+        rollback_update
+        code="$EX_ROLLBACK"
+        ;;
+      restore)
+        rollback_restore
+        code="$EX_ROLLBACK"
+        ;;
     esac
   fi
   if [[ -n $INCOMPLETE_RELEASE && -d $INCOMPLETE_RELEASE && $(current_release) != "$INCOMPLETE_RELEASE" ]]; then safe_remove "$INCOMPLETE_RELEASE"; fi
@@ -485,7 +491,10 @@ os_supported() {
 # Affiche l'espace libre en Mio du premier parent existant.
 free_mb() {
   local path="$1"
-  while [[ ! -d $path ]]; do path="${path%/*}"; path="${path:-/}"; done
+  while [[ ! -d $path ]]; do
+    path="${path%/*}"
+    path="${path:-/}"
+  done
   df -Pm -- "$path" | awk 'NR==2 {print $4}'
 }
 
@@ -775,8 +784,8 @@ select_node() {
   if [[ -z $wanted ]]; then
     for file in .nvmrc .node-version; do
       if [[ -z $wanted && -f $PROJECT_DIR/$file ]]; then
- raw="$(head -n 1 -- "$PROJECT_DIR/$file")"
- if [[ $raw =~ ^v?([0-9]+) ]]; then wanted="${BASH_REMATCH[1]}"; fi
+        raw="$(head -n 1 -- "$PROJECT_DIR/$file")"
+        if [[ $raw =~ ^v?([0-9]+) ]]; then wanted="${BASH_REMATCH[1]}"; fi
       fi
     done
   fi
@@ -1091,7 +1100,7 @@ build_python() {
       if [[ -f $PROJECT_DIR/requirements.txt ]]; then
         run_logged run_as_panel "$PROJECT_DIR" "$venv/bin/pip" install -r requirements.txt
       else
- run_logged run_as_panel "$PROJECT_DIR" "$venv/bin/pip" install .
+        run_logged run_as_panel "$PROJECT_DIR" "$venv/bin/pip" install .
       fi
       ;;
   esac
@@ -1138,7 +1147,7 @@ detect_network() {
     detected=""
     for candidate in /api/health /api/healthz /api/v1/health /healthz /health; do
       if [[ -z $detected ]] && grep -rqE --include='*.js' --include='*.mjs' --include='*.cjs' --include='*.ts' --include='*.py' \
- --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=.git -- "[\"'\`]$candidate/?[\"'\`]" "$PROJECT_DIR"; then
+        --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=.git -- "[\"'\`]$candidate/?[\"'\`]" "$PROJECT_DIR"; then
         detected="$candidate"
       fi
     done
@@ -1305,7 +1314,7 @@ configure_environment() {
     done
     for key in ADMIN_PASSWORD INITIAL_ADMIN_PASSWORD DEFAULT_ADMIN_PASSWORD; do
       if [[ -z $ADMIN_PASSWORD_KEY ]] && grep -qE "^$key=" "$example" && ! environment_has "$key"; then
- ADMIN_PASSWORD_KEY="$key"
+        ADMIN_PASSWORD_KEY="$key"
         keys+=("$key")
       fi
     done
@@ -1389,6 +1398,8 @@ StartLimitBurst=5
 RequiresMountsFor=$AC_PANEL_HOME $AC_PANEL_DATA
 UNIT
   if [[ -n $AC_SERVER_DIR ]]; then printf 'RequiresMountsFor="%s"\n' "$game"; fi
+  # AC_PANEL_HOST est affecté dynamiquement par load_settings.
+  # shellcheck disable=SC2153
   cat <<UNIT
 
 [Service]
@@ -1530,7 +1541,7 @@ wait_healthy() {
       successes=$((successes + 1))
       if ((successes >= 2)); then
         info "Healthcheck réussi : $HEALTH_DETAIL"
- return 0
+        return 0
       fi
     else
       successes=0
@@ -1672,8 +1683,9 @@ create_backup() {
       home: $home, data: $data, user: $user, service: $service}' >"$partial/manifest.json"
   (
     cd -- "$partial"
-    find . -type f ! -name checksums.sha256 -print0 | sort -z | xargs -0 sha256sum -- >checksums.sha256
+    find . -type f -print0 | sort -z | xargs -0 sha256sum -- >"$WORK_DIR/checksums"
   )
+  mv -T -- "$WORK_DIR/checksums" "$partial/checksums.sha256"
   if ! verify_backup "$partial"; then die "$EX_BACKUP" "La sauvegarde créée n'est pas valide."; fi
   sync -f "$partial"
   mv -T -- "$partial" "$AC_PANEL_DATA/backups/$id"
@@ -2085,7 +2097,7 @@ deploy() {
       info "Service actuel opérationnel ($HEALTH_DETAIL)."
       if ((OPT_FORCE == 0)) && [[ $(release_meta "$PREVIOUS_RELEASE" revision) == "$REMOTE_REVISION" ]]; then
         info "Le panel est déjà à jour. Utilisez --force pour reconstruire et appliquer de nouveaux paramètres."
- return 0
+        return 0
       fi
     else
       warn "Le service actuel n'est pas opérationnel : $HEALTH_DETAIL."
@@ -2276,16 +2288,16 @@ cmd_status() {
  AC PANEL - STATUS
 =========================================
 
-Version       : $(release_meta "$release" version) ($(release_meta "$release" revision | cut -c1-12))
-État du service      : $(service_property ActiveState || true)
-Démarrage automatique: $(service_property UnitFileState || true)
-Utilisateur système  : $user
-Adresse d'écoute     : $address
-Port   : ${AC_PANEL_PORT:-non configuré}
-API    : $api
-Base de données      : $AC_PANEL_DB_TYPE, $databases fichier(s) SQLite
-Espace disque        : $(free_mb "$AC_PANEL_DATA") Mio libres
-Dernière sauvegarde  : ${last:-aucune}
+Version : $(release_meta "$release" version) ($(release_meta "$release" revision | cut -c1-12))
+État du service : $(service_property ActiveState || true)
+Démarrage automatique : $(service_property UnitFileState || true)
+Utilisateur système : $user
+Adresse d'écoute : $address
+Port : ${AC_PANEL_PORT:-non configuré}
+API : $api
+Base de données : $AC_PANEL_DB_TYPE, $databases fichier(s) SQLite
+Espace disque : $(free_mb "$AC_PANEL_DATA") Mio libres
+Dernière sauvegarde : ${last:-aucune}
 Dernière mise à jour : $(release_meta "$release" deployed-at)
 
 =========================================
@@ -2392,7 +2404,10 @@ cmd_doctor() {
   for tool in curl wget git jq tar gzip unzip openssl flock sha256sum find ss sqlite3; do
     if ! command -v "$tool" >/dev/null 2>&1; then missing+=("$tool"); fi
   done
-  if ((${#missing[@]} == 0)); then report OK "Dépendances"; else report ERROR "Dépendances manquantes : $(IFS=' '; printf '%s' "${missing[*]}")"; fi
+  if ((${#missing[@]} == 0)); then report OK "Dépendances"; else report ERROR "Dépendances manquantes : $(
+    IFS=' '
+    printf '%s' "${missing[*]}"
+  )"; fi
 
   release="$(current_release)"
   if [[ -z $release ]]; then
@@ -2517,7 +2532,7 @@ MENU
       1) menu_action install ;;
       2) menu_action update ;;
       3)
- read -r -p "Supprimer aussi données, secrets et sauvegardes ? [o/N] " answer || exit 0
+        read -r -p "Supprimer aussi données, secrets et sauvegardes ? [o/N] " answer || exit 0
         if [[ $answer =~ ^[oOyY] ]]; then menu_action uninstall --purge; else menu_action uninstall; fi
         ;;
       4) menu_action status ;;
@@ -2553,23 +2568,23 @@ Commandes :
   doctor      Lancer un diagnostic non destructif
 
 Options générales :
-  -y, --yes     Accepter les confirmations (implique --non-interactive)
-  --non-interactive    Ne jamais poser de question
-  --debug       Journalisation détaillée
-  -h, --help    Afficher cette aide
-  --version     Afficher la version
+  -y, --yes : accepter les confirmations (implique --non-interactive)
+  --non-interactive : ne jamais poser de question
+  --debug : journalisation détaillée
+  -h, --help : afficher cette aide
+  --version : afficher la version
 
 Options par commande :
-  install, update      --force       Reconstruire même si la version est identique
-  uninstall     --purge       Supprimer aussi données, secrets et sauvegardes
-  logs   --follow, --lines N, --errors
-  backup        --with-code   Inclure le code déployé
-  restore       --backup ID   Sauvegarde à restaurer
-  --data-only   Garder le code actuel
+  install, update --force : reconstruire même si la version est identique
+  uninstall --purge : supprimer aussi données, secrets et sauvegardes
+  logs [--follow] [--lines N] [--errors] : suivre, limiter ou filtrer
+  backup --with-code : inclure le code déployé
+  restore --backup ID : choisir la sauvegarde
+  restore --data-only : garder le code actuel
 
 Variables principales (liste complète en section 3 du script) :
-  AC_PANEL_REPOSITORY, AC_PANEL_BRANCH       Source Git
-  AC_PANEL_RELEASE_URL, AC_PANEL_RELEASE_SHA256   Source archive
+  Source Git : AC_PANEL_REPOSITORY, AC_PANEL_BRANCH
+  Source archive : AC_PANEL_RELEASE_URL, AC_PANEL_RELEASE_SHA256
   AC_PANEL_START_CMD, AC_PANEL_HEALTH_PATH, AC_PANEL_PORT
   AC_SERVER_DIR, AC_SERVER_ACCESS (ro|rw)
 
@@ -2596,10 +2611,17 @@ parse_cli() {
       install | update | uninstall | status | restart | logs | backup | restore | doctor)
         if [[ -n $COMMAND ]]; then usage_error "une seule commande est acceptée."; fi
         COMMAND="$1"
- ;;
-      -h | --help) usage; exit 0 ;;
-      --version) printf 'setup.sh %s\n' "$SCRIPT_VERSION"; exit 0 ;;
-      -y | --yes) OPT_YES=1; OPT_NON_INTERACTIVE=1 ;;
+        ;;
+      -h | --help)
+        usage; exit 0
+        ;;
+      --version)
+        printf 'setup.sh %s\n' "$SCRIPT_VERSION"; exit 0
+        ;;
+      -y | --yes)
+        OPT_YES=1
+        OPT_NON_INTERACTIVE=1
+        ;;
       --non-interactive) OPT_NON_INTERACTIVE=1 ;;
       --purge) OPT_PURGE=1 ;;
       --follow | -f) OPT_FOLLOW=1 ;;
@@ -2609,10 +2631,10 @@ parse_cli() {
       --force) OPT_FORCE=1 ;;
       --debug) OPT_DEBUG=1 ;;
       --lines | --backup)
- if (($# < 2)); then usage_error "$1 attend une valeur."; fi
- if [[ $1 == --lines ]]; then OPT_LINES="$2"; else OPT_BACKUP="$2"; fi
- shift
- ;;
+        if (($# < 2)); then usage_error "$1 attend une valeur."; fi
+        if [[ $1 == --lines ]]; then OPT_LINES="$2"; else OPT_BACKUP="$2"; fi
+        shift
+        ;;
       --lines=*) OPT_LINES="${1#*=}" ;;
       --backup=*) OPT_BACKUP="${1#*=}" ;;
       *) usage_error "argument inconnu : $1" ;;
