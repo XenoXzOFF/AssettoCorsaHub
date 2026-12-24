@@ -131,8 +131,6 @@ declare -A DEFAULTS=(
   [AC_PANEL_PORT]=""
   [AC_PANEL_HEALTH_PATH]=""
   [AC_PANEL_HEALTHCHECK_TIMEOUT]="60"
-  # Base : auto|sqlite|postgresql|none (none = aucune base sauvegardée)
-  [AC_PANEL_DB_TYPE]="auto"
   # Fichier de variables applicatives importé à la première installation
   [AC_PANEL_APP_ENV_FILE]=""
   # Noms (séparés par des virgules) de secrets applicatifs à générer
@@ -141,10 +139,17 @@ declare -A DEFAULTS=(
   [AC_PANEL_BACKUP_RETENTION]="10"
   [AC_PANEL_MIN_FREE_MB]="2048"
   [AC_PANEL_MEMORY_MAX]="1G"
-  # Serveur de jeu : dossier externe et accès du service (ro|rw)
+  # Serveur de jeu : chemins absolus OBLIGATOIRES, jamais devinés.
+  #   AC_SERVER_DIR         dossier contenant l'exécutable AssettoServer (ou acServer)
+  #   AC_SERVER_CFG_DIR     dossier contenant server_cfg.ini et entry_list.ini
+  #   AC_SERVER_CONTENT_DIR dossier contenant cars/ et tracks/
   [AC_SERVER_DIR]=""
+  [AC_SERVER_CFG_DIR]=""
+  [AC_SERVER_CONTENT_DIR]=""
+  # Accès du service à ces dossiers : ro (lecture seule) ou rw
   [AC_SERVER_ACCESS]="ro"
 )
+readonly GAME_PATH_KEYS=(AC_SERVER_DIR AC_SERVER_CFG_DIR AC_SERVER_CONTENT_DIR)
 readonly SETTING_KEYS=(
   AC_PANEL_USER AC_PANEL_SERVICE AC_PANEL_HOME AC_PANEL_DATA
   AC_PANEL_REPOSITORY AC_PANEL_BRANCH AC_PANEL_COMMIT
@@ -152,9 +157,10 @@ readonly SETTING_KEYS=(
   AC_PANEL_APP_SUBDIR AC_PANEL_RUNTIME AC_PANEL_PACKAGE_MANAGER
   AC_PANEL_NODE_MAJOR AC_PANEL_BUILD_CMD AC_PANEL_START_CMD
   AC_PANEL_MIGRATE_CMD AC_PANEL_HOST AC_PANEL_PORT AC_PANEL_HEALTH_PATH
-  AC_PANEL_HEALTHCHECK_TIMEOUT AC_PANEL_DB_TYPE AC_PANEL_APP_ENV_FILE
+  AC_PANEL_HEALTHCHECK_TIMEOUT AC_PANEL_APP_ENV_FILE
   AC_PANEL_SECRET_KEYS AC_PANEL_BACKUP_RETENTION AC_PANEL_MIN_FREE_MB
-  AC_PANEL_MEMORY_MAX AC_SERVER_DIR AC_SERVER_ACCESS
+  AC_PANEL_MEMORY_MAX
+  AC_SERVER_DIR AC_SERVER_CFG_DIR AC_SERVER_CONTENT_DIR AC_SERVER_ACCESS
 )
 # Emplacement de la configuration : uniquement par l'environnement, puisque
 # setup.conf s'y trouve.
@@ -220,7 +226,7 @@ require_match() {
 }
 
 validate_settings() {
-  local key
+  local key root
   for key in "${SETTING_KEYS[@]}"; do
     if [[ ${!key} == *[$'\n\r']* ]]; then
       die "$EX_USAGE" "$key ne doit pas contenir de retour à la ligne."
@@ -243,7 +249,6 @@ validate_settings() {
   require_match AC_PANEL_RUNTIME '^(auto|node|python)$' "auto, node ou python."
   require_match AC_PANEL_PACKAGE_MANAGER '^(auto|npm|pnpm|yarn)$' "auto, npm, pnpm ou yarn."
   require_match AC_PANEL_NODE_MAJOR '^([1-9][0-9])?$' "version majeure attendue, par exemple 24."
-  require_match AC_PANEL_DB_TYPE '^(auto|sqlite|postgresql|none)$' "auto, sqlite, postgresql ou none."
   require_match AC_PANEL_HOST '^[0-9A-Fa-f:.]+$' "adresse IP attendue."
   require_match AC_PANEL_PORT '^([1-9][0-9]{3,4})?$' "port entre 1024 et 65535 attendu."
   if [[ -n $AC_PANEL_PORT ]] && ((AC_PANEL_PORT < 1024 || AC_PANEL_PORT > 65535)); then
@@ -275,20 +280,21 @@ validate_settings() {
   if [[ -n $AC_PANEL_RELEASE_URL ]]; then
     require_match AC_PANEL_RELEASE_URL '^https://[^[:space:]@]+$' "URL HTTPS sans identifiants attendue."
   fi
-  if [[ -n $AC_SERVER_DIR ]]; then
-    if [[ $AC_SERVER_DIR != /* || $AC_SERVER_DIR == *[\"\\]* ]]; then
-      die "$EX_USAGE" "AC_SERVER_DIR doit être un chemin absolu sans guillemet ni antislash."
+  for key in "${GAME_PATH_KEYS[@]}"; do
+    if [[ -z ${!key} ]]; then continue; fi
+    if [[ ${!key} != /* || ${!key} == *[\"\\]* ]]; then
+      die "$EX_USAGE" "$key doit être un chemin absolu sans guillemet ni antislash."
     fi
-    AC_SERVER_DIR="$(realpath -m -- "$AC_SERVER_DIR")"
-    if [[ $AC_SERVER_DIR == / ]]; then
-      die "$EX_USAGE" "AC_SERVER_DIR ne peut pas être la racine du système."
+    printf -v "$key" '%s' "$(realpath -m -- "${!key}")"
+    if [[ ${!key} == / ]]; then
+      die "$EX_USAGE" "$key ne peut pas être la racine du système."
     fi
-    for key in AC_PANEL_HOME AC_PANEL_DATA AC_PANEL_CONFIG; do
-      if paths_overlap "$AC_SERVER_DIR" "${!key}"; then
-        die "$EX_CONFLICT" "Le dossier du serveur Assetto Corsa chevauche $key : installations à séparer."
+    for root in AC_PANEL_HOME AC_PANEL_DATA AC_PANEL_CONFIG; do
+      if paths_overlap "${!key}" "${!root}"; then
+        die "$EX_CONFLICT" "$key chevauche $root : le panel et le serveur de jeu doivent être séparés."
       fi
     done
-  fi
+  done
 }
 
 # =============================================================================
@@ -516,9 +522,6 @@ check_system() {
       die "$EX_PREREQ" "Espace insuffisant pour $path : $available Mio libres, $AC_PANEL_MIN_FREE_MB Mio requis."
     fi
   done
-  if [[ -n $AC_SERVER_DIR && ! -d $AC_SERVER_DIR ]]; then
-    die "$EX_PREREQ" "AC_SERVER_DIR introuvable : $AC_SERVER_DIR (disque non monté ?)."
-  fi
   info "Système compatible : $OS_LABEL"
 }
 
@@ -590,6 +593,154 @@ contains_game_server() {
     -o -name AssettoServer.exe -o -name AssettoServer.dll \) -print -quit 2>/dev/null) ]]
 }
 
+# Vérifie en lecture seule qu'un chemin correspond bien à l'élément attendu.
+# $1 = clé, $2 = chemin. Motif du refus dans GAME_PATH_ERROR.
+GAME_PATH_ERROR=""
+check_game_path() {
+  local path="$2" name
+  GAME_PATH_ERROR=""
+  if [[ $path != /* ]]; then
+    GAME_PATH_ERROR="un chemin absolu est attendu (commençant par /)"
+    return 1
+  fi
+  if [[ ! -d $path ]]; then
+    GAME_PATH_ERROR="dossier introuvable : $path (faute de frappe ou disque non monté ?)"
+    return 1
+  fi
+  case "$1" in
+    AC_SERVER_DIR)
+      for name in AssettoServer AssettoServer.exe AssettoServer.dll acServer acServer.exe; do
+        if [[ -f $path/$name ]]; then return 0; fi
+      done
+      GAME_PATH_ERROR="aucun exécutable AssettoServer ou acServer directement dans $path"
+      ;;
+    AC_SERVER_CFG_DIR)
+      if [[ -f $path/server_cfg.ini && -f $path/entry_list.ini ]]; then return 0; fi
+      GAME_PATH_ERROR="server_cfg.ini et entry_list.ini doivent se trouver directement dans $path"
+      ;;
+    AC_SERVER_CONTENT_DIR)
+      if [[ -d $path/cars && -d $path/tracks ]]; then return 0; fi
+      GAME_PATH_ERROR="les dossiers cars et tracks doivent se trouver directement dans $path"
+      ;;
+  esac
+  return 1
+}
+
+# Exige les trois chemins du serveur de jeu : demandés en mode interactif,
+# erreur bloquante sinon. Aucune valeur n'est proposée ni déduite.
+require_game_paths() {
+  local key value label
+  step "Vérification des chemins du serveur de jeu" "$EX_PREREQ"
+  for key in "${GAME_PATH_KEYS[@]}"; do
+    case "$key" in
+      AC_SERVER_DIR) label="Chemin exact du dossier AssettoServer (contient l'exécutable)" ;;
+      AC_SERVER_CFG_DIR) label="Chemin exact du dossier cfg (contient server_cfg.ini)" ;;
+      *) label="Chemin exact du dossier content (contient cars et tracks)" ;;
+    esac
+    value="${!key}"
+    while [[ -z $value ]] || ! check_game_path "$key" "$value"; do
+      if [[ -n $value ]]; then error "$key refusé : $GAME_PATH_ERROR"; fi
+      if ! is_interactive; then
+        die "$EX_PREREQ" "$key est obligatoire et doit être valide. $label."
+      fi
+      read -r -p "$label : " value || die "$EX_USAGE" "Saisie interrompue."
+    done
+    printf -v "$key" '%s' "$value"
+  done
+  validate_settings
+  for key in "${GAME_PATH_KEYS[@]}"; do info "$key = ${!key}"; done
+}
+
+# Signale les accès manquants sans jamais modifier les permissions du jeu.
+# Retourne 1 si au moins un accès manque.
+check_game_access() {
+  local key flag status=0 flags=(-r -x)
+  if [[ $AC_SERVER_ACCESS == rw ]]; then flags+=(-w); fi
+  for key in "${GAME_PATH_KEYS[@]}"; do
+    for flag in "${flags[@]}"; do
+      if ! runuser -u "$AC_PANEL_USER" -- test "$flag" "${!key}"; then
+        warn "$AC_PANEL_USER n'a pas l'accès « ${flag#-} » à ${!key}. Accordez-le vous-même : le script ne modifie pas ce dossier."
+        status=1
+      fi
+    done
+  done
+  return "$status"
+}
+
+# Vérifie en lecture seule qu'un chemin correspond bien à l'élément attendu.
+# $1 = clé, $2 = chemin. Motif du refus dans GAME_PATH_ERROR.
+GAME_PATH_ERROR=""
+check_game_path() {
+  local path="$2" name
+  GAME_PATH_ERROR=""
+  if [[ $path != /* ]]; then
+    GAME_PATH_ERROR="un chemin absolu est attendu (commençant par /)"
+    return 1
+  fi
+  if [[ ! -d $path ]]; then
+    GAME_PATH_ERROR="dossier introuvable : $path (faute de frappe ou disque non monté ?)"
+    return 1
+  fi
+  case "$1" in
+    AC_SERVER_DIR)
+      for name in AssettoServer AssettoServer.exe AssettoServer.dll acServer acServer.exe; do
+        if [[ -f $path/$name ]]; then return 0; fi
+      done
+      GAME_PATH_ERROR="aucun exécutable AssettoServer ou acServer directement dans $path"
+      ;;
+    AC_SERVER_CFG_DIR)
+      if [[ -f $path/server_cfg.ini && -f $path/entry_list.ini ]]; then return 0; fi
+      GAME_PATH_ERROR="server_cfg.ini et entry_list.ini doivent se trouver directement dans $path"
+      ;;
+    AC_SERVER_CONTENT_DIR)
+      if [[ -d $path/cars && -d $path/tracks ]]; then return 0; fi
+      GAME_PATH_ERROR="les dossiers cars et tracks doivent se trouver directement dans $path"
+      ;;
+  esac
+  return 1
+}
+
+# Exige les trois chemins du serveur de jeu : demandés en mode interactif,
+# erreur bloquante sinon. Aucune valeur n'est proposée ni déduite.
+require_game_paths() {
+  local key value label
+  step "Vérification des chemins du serveur de jeu" "$EX_PREREQ"
+  for key in "${GAME_PATH_KEYS[@]}"; do
+    case "$key" in
+      AC_SERVER_DIR) label="Chemin exact du dossier AssettoServer (contient l'exécutable)" ;;
+      AC_SERVER_CFG_DIR) label="Chemin exact du dossier cfg (contient server_cfg.ini)" ;;
+      *) label="Chemin exact du dossier content (contient cars et tracks)" ;;
+    esac
+    value="${!key}"
+    while [[ -z $value ]] || ! check_game_path "$key" "$value"; do
+      if [[ -n $value ]]; then error "$key refusé : $GAME_PATH_ERROR"; fi
+      if ! is_interactive; then
+ die "$EX_PREREQ" "$key est obligatoire et doit être valide. $label."
+      fi
+      read -r -p "$label : " value || die "$EX_USAGE" "Saisie interrompue."
+    done
+    printf -v "$key" '%s' "$value"
+  done
+  validate_settings
+  for key in "${GAME_PATH_KEYS[@]}"; do info "$key = ${!key}"; done
+}
+
+# Signale les accès manquants sans jamais modifier les permissions du jeu.
+# Retourne 1 si au moins un accès manque.
+check_game_access() {
+  local key flag status=0 flags=(-r -x)
+  if [[ $AC_SERVER_ACCESS == rw ]]; then flags+=(-w); fi
+  for key in "${GAME_PATH_KEYS[@]}"; do
+    for flag in "${flags[@]}"; do
+      if ! runuser -u "$AC_PANEL_USER" -- test "$flag" "${!key}"; then
+        warn "$AC_PANEL_USER n'a pas l'accès « ${flag#-} » à ${!key}. Accordez-le vous-même : le script ne modifie pas ce dossier."
+        status=1
+      fi
+    done
+  done
+  return "$status"
+}
+
 has_nested_mount() {
   local target
   while IFS= read -r target; do
@@ -610,10 +761,12 @@ can_remove() {
     error "Suppression refusée (chemin non autorisé) : $path"
     return 1
   fi
-  if [[ -n $AC_SERVER_DIR ]] && paths_overlap "$path" "$AC_SERVER_DIR"; then
-    error "Suppression refusée : $path chevauche le serveur Assetto Corsa."
-    return 1
-  fi
+  for root in "${GAME_PATH_KEYS[@]}"; do
+    if [[ -n ${!root} ]] && paths_overlap "$path" "${!root}"; then
+      error "Suppression refusée : $path chevauche $root (serveur Assetto Corsa)."
+      return 1
+    fi
+  done
   if has_nested_mount "$path"; then
     error "Suppression refusée : un système de fichiers est monté dans $path. Démontez-le d'abord."
     return 1
@@ -651,7 +804,7 @@ ensure_directories() {
   done
   ensure_dir "$AC_PANEL_CONFIG" root "$AC_PANEL_USER" 0750
   ensure_dir "$AC_PANEL_CONFIG/secrets" root "$AC_PANEL_USER" 0750
-  for name in environment setup.conf secrets/pg_service.conf; do
+  for name in environment setup.conf; do
     if [[ -f $AC_PANEL_CONFIG/$name && ! -L $AC_PANEL_CONFIG/$name ]]; then
       chown root:root -- "$AC_PANEL_CONFIG/$name"
       chmod 0600 -- "$AC_PANEL_CONFIG/$name"
@@ -968,27 +1121,12 @@ project_mentions() {
   ((${#files[@]} > 0)) && grep -qiE -- "$1" "${files[@]}"
 }
 
-detect_database() {
-  local sqlite=0 postgres=0
-  if [[ $AC_PANEL_DB_TYPE == auto ]]; then
-    if project_mentions '"(mysql2?|mariadb|mongodb|mongoose)"|pymysql|mysqlclient|aiomysql|pymongo|provider *= *"(mysql|mongodb|sqlserver)"'; then
-      die "$EX_PREREQ" "Base MySQL/MongoDB/SQL Server détectée : sauvegarde non prise en charge. AC_PANEL_DB_TYPE=none permet de continuer si vous la sauvegardez vous-même."
-    fi
-    if project_mentions '"(better-)?sqlite3"|"@libsql/client"|aiosqlite|provider *= *"sqlite"'; then sqlite=1; fi
-    if project_mentions '"(pg|postgres)"|psycopg|asyncpg|provider *= *"postgresql"'; then postgres=1; fi
-    if ((sqlite == 1 && postgres == 1)); then
-      die "$EX_PREREQ" "SQLite et PostgreSQL détectés : précisez AC_PANEL_DB_TYPE."
-    fi
-    if ((postgres == 1)); then AC_PANEL_DB_TYPE=postgresql; fi
-    if ((sqlite == 1)); then AC_PANEL_DB_TYPE=sqlite; fi
+# SQLite est la seule base prise en charge : tout autre moteur est refusé.
+check_sqlite_only() {
+  if project_mentions '"(pg|postgres|mysql2?|mariadb|mongodb|mongoose|mssql)"|psycopg|asyncpg|pymysql|mysqlclient|aiomysql|pymongo|provider *= *"(postgresql|mysql|mongodb|sqlserver|cockroachdb)"'; then
+    die "$EX_PREREQ" "Le projet référence une autre base que SQLite (PostgreSQL, MySQL, MongoDB...). Retirez cette dépendance : seul SQLite est pris en charge."
   fi
-  if [[ $AC_PANEL_DB_TYPE == postgresql ]]; then
-    install_packages postgresql-client
-    if [[ ! -f $AC_PANEL_CONFIG/secrets/pg_service.conf ]]; then
-      die "$EX_PREREQ" "PostgreSQL : créez $AC_PANEL_CONFIG/secrets/pg_service.conf (section [ac-panel] avec host, port, dbname, user, password), nécessaire aux sauvegardes."
-    fi
-  fi
-  info "Base de données : $AC_PANEL_DB_TYPE (les fichiers SQLite du dossier de données sont toujours sauvegardés)"
+  info "Base de données : SQLite, à enregistrer dans $AC_PANEL_DATA/database"
 }
 
 detect_node_manager() {
@@ -1078,8 +1216,8 @@ build_node() {
 build_python() {
   local release="$1" tool="" venv="$PROJECT_DIR/.venv"
   install_packages python3 python3-venv python3-pip
-  if project_mentions 'psycopg2([^-]|$)|mysqlclient|cryptography|bcrypt'; then
-    install_packages build-essential python3-dev libpq-dev
+  if project_mentions 'cryptography|bcrypt'; then
+    install_packages build-essential python3-dev
   fi
   step "Installation des dépendances applicatives (Python)"
   if [[ -f $PROJECT_DIR/uv.lock ]]; then
@@ -1200,7 +1338,7 @@ prepare_release() {
   START_ARGV=()
   step "Analyse du projet" "$EX_PREREQ"
   detect_runtime
-  detect_database
+  check_sqlite_only
   detect_network
   "build_$PROJECT_RUNTIME" "$release"
 
@@ -1384,8 +1522,11 @@ RUNNER
 }
 
 render_unit() {
-  local home_protection=true game="${AC_SERVER_DIR//%/%%}"
-  case "$AC_SERVER_DIR" in /home/* | /root/*) home_protection=read-only ;; esac
+  local home_protection=true key game directive=ReadOnlyPaths
+  if [[ $AC_SERVER_ACCESS == rw ]]; then directive=ReadWritePaths; fi
+  for key in "${GAME_PATH_KEYS[@]}"; do
+    case "${!key}" in /home/* | /root/*) home_protection=read-only ;; esac
+  done
   cat <<UNIT
 $UNIT_MARKER
 # Personnalisation : utilisez « systemctl edit $AC_PANEL_SERVICE », jamais ce fichier.
@@ -1397,7 +1538,9 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 RequiresMountsFor=$AC_PANEL_HOME $AC_PANEL_DATA
 UNIT
-  if [[ -n $AC_SERVER_DIR ]]; then printf 'RequiresMountsFor="%s"\n' "$game"; fi
+  for key in "${GAME_PATH_KEYS[@]}"; do
+    if [[ -n ${!key} ]]; then printf 'RequiresMountsFor="%s"\n' "${!key//%/%%}"; fi
+  done
   # AC_PANEL_HOST est affecté dynamiquement par load_settings.
   # shellcheck disable=SC2153
   cat <<UNIT
@@ -1434,14 +1577,11 @@ LockPersonality=true
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 ReadWritePaths=$AC_PANEL_DATA
 UNIT
-  if [[ -n $AC_SERVER_DIR ]]; then
-    printf 'Environment="AC_SERVER_DIR=%s"\n' "$game"
-    if [[ $AC_SERVER_ACCESS == rw ]]; then
-      printf 'ReadWritePaths="-%s"\n' "$game"
-    else
-      printf 'ReadOnlyPaths="-%s"\n' "$game"
-    fi
-  fi
+  for key in "${GAME_PATH_KEYS[@]}"; do
+    if [[ -z ${!key} ]]; then continue; fi
+    game="${!key//%/%%}"
+    printf 'Environment="%s=%s"\n%s="-%s"\n' "$key" "$game" "$directive" "$game"
+  done
   cat <<'UNIT'
 
 [Install]
@@ -1582,8 +1722,12 @@ data_exists() {
   return 1
 }
 
-pg_run() {
-  PGSERVICEFILE="$AC_PANEL_CONFIG/secrets/pg_service.conf" PGCONNECT_TIMEOUT=15 "$@"
+count_databases() {
+  local entry count=0
+  while IFS= read -r -d '' entry; do
+    if [[ -f $AC_PANEL_DATA/$entry ]] && is_sqlite "$AC_PANEL_DATA/$entry"; then count=$((count + 1)); fi
+  done < <(list_data_entries)
+  printf '%d' "$count"
 }
 
 backup_sqlite_files() {
@@ -1660,9 +1804,6 @@ create_backup() {
     fi
   done < <(list_data_entries)
   if ((${#sqlite[@]} > 0)); then backup_sqlite_files "$partial/database/sqlite" "${sqlite[@]}"; fi
-  if [[ $AC_PANEL_DB_TYPE == postgresql ]]; then
-    pg_run pg_dump --format=custom --file="$partial/database/postgresql.dump" --dbname='service=ac-panel'
-  fi
   archive_data "$partial/data.tar.gz" "${sqlite[@]}"
   tar -C "$AC_PANEL_CONFIG" -czf "$partial/config.tar.gz" \
     --exclude='./.restore-*' --exclude='./.displaced-*' .
@@ -1674,12 +1815,12 @@ create_backup() {
     --arg created "$(date --iso-8601=seconds)" --arg script "$SCRIPT_VERSION" \
     --arg release "${release##*/}" --arg version "$(release_meta "$release" version)" \
     --arg revision "$(release_meta "$release" revision)" \
-    --arg node "$(release_meta "$release" node-dist)" --arg db "$AC_PANEL_DB_TYPE" \
+    --arg node "$(release_meta "$release" node-dist)" \
     --arg home "$AC_PANEL_HOME" --arg data "$AC_PANEL_DATA" --arg user "$AC_PANEL_USER" \
     --arg service "$AC_PANEL_SERVICE" --argjson code "$with_code" --argjson sqlite "${#sqlite[@]}" \
     '{format: $format, id: $id, kind: $kind, created_at: $created, script_version: $script,
       release: $release, version: $version, revision: $revision, node_dist: $node,
-      database: {type: $db, sqlite_files: $sqlite}, includes_code: ($code == 1),
+      database: {type: "sqlite", sqlite_files: $sqlite}, includes_code: ($code == 1),
       home: $home, data: $data, user: $user, service: $service}' >"$partial/manifest.json"
   (
     cd -- "$partial"
@@ -1864,14 +2005,6 @@ apply_config() {
   swap_in "$AC_PANEL_CONFIG" "$stage"
 }
 
-apply_postgresql() {
-  local dump="$AC_PANEL_DATA/backups/$1/database/postgresql.dump"
-  if [[ ! -f $dump ]]; then return 0; fi
-  info "Restauration de PostgreSQL"
-  pg_run pg_restore --clean --if-exists --no-owner --single-transaction \
-    --dbname='service=ac-panel' "$dump" 2>&1 | mask_stream >&2
-}
-
 # Rend disponible sur disque la release $2 de la sauvegarde $1.
 restore_code() {
   local dir="$AC_PANEL_DATA/backups/$1" name="$2" target="$AC_PANEL_HOME/releases/$2" stage node
@@ -1965,8 +2098,6 @@ cmd_restore() {
   service_stop
   apply_data "$OPT_BACKUP"
   apply_config "$OPT_BACKUP"
-  PG_TOUCHED=1
-  apply_postgresql "$OPT_BACKUP"
   read_settings_file force
   validate_settings
   ensure_directories
@@ -1992,7 +2123,6 @@ cmd_restore() {
 # 17. ROLLBACK
 # =============================================================================
 # Appelées depuis cleanup : aucune ne doit quitter le script.
-PG_TOUCHED=0
 
 save_unit() {
   if service_exists; then cp -- "$(unit_path)" "$WORK_DIR/unit.prev"; fi
@@ -2025,7 +2155,6 @@ revert_migration() {
     error "Données non restaurées : utilisez « restore --backup $MIGRATION_BACKUP »."
     return 1
   fi
-  apply_postgresql "$MIGRATION_BACKUP"
 }
 
 restart_previous() {
@@ -2072,7 +2201,6 @@ rollback_restore() {
   service_stop
   undo_swaps || failed=1
   read_settings_file force
-  if ((PG_TOUCHED == 1)); then apply_postgresql "$SAFETY_BACKUP" || failed=1; fi
   restore_unit
   restart_previous || failed=1
   if ((failed == 0)); then
@@ -2095,8 +2223,11 @@ deploy() {
   if [[ -n $PREVIOUS_RELEASE ]]; then
     if health_check_once; then
       info "Service actuel opérationnel ($HEALTH_DETAIL)."
-      if ((OPT_FORCE == 0)) && [[ $(release_meta "$PREVIOUS_RELEASE" revision) == "$REMOTE_REVISION" ]]; then
-        info "Le panel est déjà à jour. Utilisez --force pour reconstruire et appliquer de nouveaux paramètres."
+      # Un paramètre modifié (chemins du jeu, port...) change l'unité systemd et
+      # impose donc un redéploiement, même à version identique.
+      if ((OPT_FORCE == 0)) && [[ $(release_meta "$PREVIOUS_RELEASE" revision) == "$REMOTE_REVISION" ]] &&
+        render_unit | cmp -s -- - "$(unit_path)"; then
+        info "Le panel est déjà à jour. Utilisez --force pour le reconstruire."
         return 0
       fi
     else
@@ -2146,6 +2277,9 @@ deploy() {
   prune_releases
   prune_backups
   info "Version active : $(release_meta "$NEW_RELEASE" version) (${REMOTE_REVISION:0:12})"
+  if [[ $(count_databases) == 0 ]]; then
+    warn "Aucune base SQLite dans $AC_PANEL_DATA. Configurez l'application pour l'enregistrer dans $AC_PANEL_DATA/database, sinon elle ne sera pas sauvegardée."
+  fi
 }
 
 prepare_host() {
@@ -2160,6 +2294,8 @@ cmd_install() {
   if [[ -n $(current_release) ]]; then
     warn "Le panel est déjà installé : vérification et mise à niveau, sans perte de configuration."
   fi
+  require_game_paths
+  require_game_paths
   if ! confirm "Installer le panel dans $AC_PANEL_HOME (données : $AC_PANEL_DATA) ?"; then
     info "Installation annulée."
     return 0
@@ -2173,9 +2309,7 @@ cmd_install() {
   else
     info "Accès distant : reverse proxy HTTPS ou tunnel SSH. Le pare-feu n'a pas été modifié."
   fi
-  if [[ -n $AC_SERVER_DIR ]] && ! runuser -u "$AC_PANEL_USER" -- test -r "$AC_SERVER_DIR"; then
-    warn "$AC_PANEL_USER ne peut pas lire $AC_SERVER_DIR. Accordez cet accès vous-même : le script ne modifie pas ce dossier."
-  fi
+  check_game_access || true
 }
 
 # =============================================================================
@@ -2185,6 +2319,8 @@ cmd_update() {
   if [[ -z $(current_release) ]]; then
     die "$EX_PREREQ" "Le panel n'est pas installé. Lancez d'abord « install »."
   fi
+  require_game_paths
+  require_game_paths
   if ! confirm "Mettre à jour le panel ?"; then
     info "Mise à jour annulée."
     return 0
@@ -2254,7 +2390,6 @@ cmd_uninstall() {
     step "Suppression des données et de la configuration"
     for path in "$AC_PANEL_DATA" "$AC_PANEL_CONFIG"; do safe_remove "$path" root; done
     purge_user
-    if [[ $AC_PANEL_DB_TYPE == postgresql ]]; then warn "La base PostgreSQL n'a pas été supprimée."; fi
     info "Purge terminée. Journal conservé : $LOG_FILE"
   else
     info "Désinstallation terminée. Conservés : $AC_PANEL_DATA, $AC_PANEL_CONFIG et l'utilisateur $AC_PANEL_USER."
@@ -2265,7 +2400,7 @@ cmd_uninstall() {
 # 21. STATUT
 # =============================================================================
 cmd_status() {
-  local release code=0 api last user=absent address="$AC_PANEL_HOST" databases=0 entry
+  local release code=0 api last user=absent address="$AC_PANEL_HOST" databases=0
   release="$(current_release)"
   if getent passwd "$AC_PANEL_USER" >/dev/null; then user="$AC_PANEL_USER"; fi
   if [[ -z $release ]] || ! service_exists; then
@@ -2277,11 +2412,7 @@ cmd_status() {
     code="$EX_HEALTH"
     api="ERREUR ($HEALTH_DETAIL)"
   fi
-  if [[ -d $AC_PANEL_DATA ]]; then
-    while IFS= read -r -d '' entry; do
-      if [[ -f $AC_PANEL_DATA/$entry ]] && is_sqlite "$AC_PANEL_DATA/$entry"; then databases=$((databases + 1)); fi
-    done < <(list_data_entries)
-  fi
+  if [[ -d $AC_PANEL_DATA ]]; then databases="$(count_databases)"; fi
   last="$(list_backups | sed -n 1p)"
   cat <<STATUS
 =========================================
@@ -2295,7 +2426,10 @@ Utilisateur système : $user
 Adresse d'écoute : $address
 Port : ${AC_PANEL_PORT:-non configuré}
 API : $api
-Base de données : $AC_PANEL_DB_TYPE, $databases fichier(s) SQLite
+Base de données : SQLite, $databases fichier(s)
+Dossier AssettoServer : ${AC_SERVER_DIR:-non configuré}
+Dossier cfg : ${AC_SERVER_CFG_DIR:-non configuré}
+Dossier content : ${AC_SERVER_CONTENT_DIR:-non configuré}
 Espace disque : $(free_mb "$AC_PANEL_DATA") Mio libres
 Dernière sauvegarde : ${last:-aucune}
 Dernière mise à jour : $(release_meta "$release" deployed-at)
@@ -2383,15 +2517,8 @@ doctor_databases() {
       report ERROR "Base SQLite inaccessible ou corrompue : ${entry#./}"
     fi
   done < <(list_data_entries)
-  if ((count == 0)) && [[ $AC_PANEL_DB_TYPE == sqlite ]]; then
+  if ((count == 0)); then
     report WARN "Aucune base SQLite dans $AC_PANEL_DATA : vérifiez que l'application l'y enregistre, sinon elle n'est pas sauvegardée"
-  fi
-  if [[ $AC_PANEL_DB_TYPE == postgresql ]]; then
-    if pg_run psql --no-psqlrc -d 'service=ac-panel' -Atc 'SELECT 1' >/dev/null 2>&1; then
-      report OK "Base PostgreSQL"
-    else
-      report ERROR "Base PostgreSQL inaccessible"
-    fi
   fi
 }
 
@@ -2483,8 +2610,20 @@ cmd_doctor() {
       report WARN "Dépôt Git injoignable"
     fi
   fi
-  if [[ -n $AC_SERVER_DIR ]]; then
-    if [[ -d $AC_SERVER_DIR ]]; then report OK "Dossier Assetto Corsa présent (non modifié)"; else report WARN "Dossier Assetto Corsa introuvable : $AC_SERVER_DIR"; fi
+  value=0
+  for key in "${GAME_PATH_KEYS[@]}"; do
+    if [[ -z ${!key} ]]; then
+      report ERROR "$key non configuré"
+      value=1
+    elif check_game_path "$key" "${!key}"; then
+      report OK "$key : ${!key}"
+    else
+      report ERROR "$key : $GAME_PATH_ERROR"
+      value=1
+    fi
+  done
+  if ((value == 0)) && getent passwd "$AC_PANEL_USER" >/dev/null; then
+    if check_game_access; then report OK "Accès au serveur de jeu ($AC_SERVER_ACCESS)"; else report WARN "Accès au serveur de jeu incomplet pour $AC_PANEL_USER"; fi
   fi
   if ((DOCTOR_ERRORS > 0)); then
     printf '\n%d erreur(s) détectée(s).\n' "$DOCTOR_ERRORS"
@@ -2586,10 +2725,17 @@ Variables principales (liste complète en section 3 du script) :
   Source Git : AC_PANEL_REPOSITORY, AC_PANEL_BRANCH
   Source archive : AC_PANEL_RELEASE_URL, AC_PANEL_RELEASE_SHA256
   AC_PANEL_START_CMD, AC_PANEL_HEALTH_PATH, AC_PANEL_PORT
-  AC_SERVER_DIR, AC_SERVER_ACCESS (ro|rw)
+
+Chemins du serveur de jeu, obligatoires (demandés en mode interactif) :
+  AC_SERVER_DIR : dossier contenant l'exécutable AssettoServer
+  AC_SERVER_CFG_DIR : dossier contenant server_cfg.ini et entry_list.ini
+  AC_SERVER_CONTENT_DIR : dossier contenant cars et tracks
+  AC_SERVER_ACCESS : ro (défaut) ou rw
 
 Exemple :
-  sudo AC_PANEL_REPOSITORY=URL AC_PANEL_HEALTH_PATH=/chemin bash setup.sh install --yes
+  sudo AC_PANEL_REPOSITORY=URL AC_PANEL_HEALTH_PATH=/chemin \
+    AC_SERVER_DIR=/chemin AC_SERVER_CFG_DIR=/chemin/cfg \
+    AC_SERVER_CONTENT_DIR=/chemin/content bash setup.sh install --yes
 USAGE
 }
 
