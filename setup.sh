@@ -111,7 +111,7 @@ declare -A DEFAULTS=(
   [AC_PANEL_HOME]="/opt/ac-panel"
   [AC_PANEL_DATA]="/var/lib/ac-panel"
   # Source : dépôt Git OU archive de release HTTPS avec SHA-256 obligatoire
-  [AC_PANEL_REPOSITORY]=""
+  [AC_PANEL_REPOSITORY]="https://github.com/XenoXzOFF/AssettoCorsaHub.git"
   [AC_PANEL_BRANCH]=""
   [AC_PANEL_COMMIT]=""
   [AC_PANEL_RELEASE_URL]=""
@@ -128,13 +128,13 @@ declare -A DEFAULTS=(
   [AC_PANEL_MIGRATE_CMD]=""
   # Réseau et healthcheck (port vide = détection, puis 8080)
   [AC_PANEL_HOST]="127.0.0.1"
-  [AC_PANEL_PORT]=""
-  [AC_PANEL_HEALTH_PATH]=""
+  [AC_PANEL_PORT]="8080"
+  [AC_PANEL_HEALTH_PATH]="/api/health"
   [AC_PANEL_HEALTHCHECK_TIMEOUT]="60"
   # Fichier de variables applicatives importé à la première installation
   [AC_PANEL_APP_ENV_FILE]=""
   # Noms (séparés par des virgules) de secrets applicatifs à générer
-  [AC_PANEL_SECRET_KEYS]=""
+  [AC_PANEL_SECRET_KEYS]="ADMIN_PASSWORD"
   # Sauvegardes conservées (0 = illimité), espace libre minimal, mémoire max
   [AC_PANEL_BACKUP_RETENTION]="10"
   [AC_PANEL_MIN_FREE_MB]="2048"
@@ -146,7 +146,7 @@ declare -A DEFAULTS=(
   [AC_SERVER_DIR]=""
   [AC_SERVER_CFG_DIR]=""
   [AC_SERVER_CONTENT_DIR]=""
-  # Accès du service à ces dossiers : ro (lecture seule) ou rw
+  # Accès du panel au dossier cfg : ro (lecture seule) ou rw
   [AC_SERVER_ACCESS]="ro"
 )
 readonly GAME_PATH_KEYS=(AC_SERVER_DIR AC_SERVER_CFG_DIR AC_SERVER_CONTENT_DIR)
@@ -647,6 +647,9 @@ require_game_paths() {
     done
     printf -v "$key" '%s' "$value"
   done
+  if [[ $AC_SERVER_ACCESS == ro ]] && is_interactive && confirm "Autoriser le panel à modifier les fichiers du dossier cfg ?"; then
+    AC_SERVER_ACCESS=rw
+  fi
   validate_settings
   for key in "${GAME_PATH_KEYS[@]}"; do info "$key = ${!key}"; done
 }
@@ -654,9 +657,10 @@ require_game_paths() {
 # Signale les accès manquants sans jamais modifier les permissions du jeu.
 # Retourne 1 si au moins un accès manque.
 check_game_access() {
-  local key flag status=0 flags=(-r -x)
-  if [[ $AC_SERVER_ACCESS == rw ]]; then flags+=(-w); fi
+  local key flag status=0 flags
   for key in "${GAME_PATH_KEYS[@]}"; do
+    flags=(-r -x)
+    if [[ $AC_SERVER_ACCESS == rw && $key == AC_SERVER_CFG_DIR ]]; then flags+=(-w); fi
     for flag in "${flags[@]}"; do
       if ! runuser -u "$AC_PANEL_USER" -- test "$flag" "${!key}"; then
         warn "$AC_PANEL_USER n'a pas l'accès « ${flag#-} » à ${!key}. Accordez-le vous-même : le script ne modifie pas ce dossier."
@@ -901,6 +905,10 @@ require_source() {
   if [[ -z $AC_PANEL_REPOSITORY && -z $AC_PANEL_RELEASE_URL ]] && is_interactive && ((OPT_YES == 0)); then
     ask_setting AC_PANEL_REPOSITORY "URL du dépôt Git du panel" ""
     ask_setting AC_PANEL_BRANCH "Branche ou tag (vide = branche par défaut)" ""
+  fi
+  # Une archive demandée explicitement remplace le dépôt officiel par défaut.
+  if [[ -n $AC_PANEL_RELEASE_URL && $AC_PANEL_REPOSITORY == "${DEFAULTS[AC_PANEL_REPOSITORY]}" ]]; then
+    AC_PANEL_REPOSITORY=""
   fi
   if [[ -n $AC_PANEL_REPOSITORY && -n $AC_PANEL_RELEASE_URL ]]; then
     die "$EX_USAGE" "Définissez soit AC_PANEL_REPOSITORY, soit AC_PANEL_RELEASE_URL, pas les deux."
@@ -1387,6 +1395,7 @@ configure_environment() {
   if [[ -s $env_file && -n $(tail -c 1 -- "$env_file") ]]; then printf '\n' >>"$env_file"; fi
   for key in "${keys[@]}"; do
     if ! environment_has "$key"; then
+      if [[ $key == *ADMIN_PASSWORD ]]; then ADMIN_PASSWORD_KEY="$key"; fi
       printf '%s=%s\n' "$key" "$(openssl rand -hex 32)" >>"$env_file"
       info "Secret généré pour $key (valeur non affichée)."
     fi
@@ -1449,7 +1458,6 @@ RUNNER
 
 render_unit() {
   local home_protection=true key game directive=ReadOnlyPaths
-  if [[ $AC_SERVER_ACCESS == rw ]]; then directive=ReadWritePaths; fi
   for key in "${GAME_PATH_KEYS[@]}"; do
     case "${!key}" in /home/* | /root/*) home_protection=read-only ;; esac
   done
@@ -1477,7 +1485,7 @@ User=$AC_PANEL_USER
 Group=$AC_PANEL_USER
 WorkingDirectory=$AC_PANEL_DATA/runtime
 Environment=HOME=$AC_PANEL_DATA/runtime NODE_ENV=production PYTHONUNBUFFERED=1
-Environment=HOST=$AC_PANEL_HOST PORT=$AC_PANEL_PORT
+Environment=HOST=$AC_PANEL_HOST PORT=$AC_PANEL_PORT AC_PANEL_DATA=$AC_PANEL_DATA
 EnvironmentFile=$AC_PANEL_CONFIG/environment
 ExecStart=$AC_PANEL_HOME/bin/ac-panel-run start $AC_PANEL_HOME/current
 Restart=on-failure
@@ -1506,6 +1514,9 @@ UNIT
   for key in "${GAME_PATH_KEYS[@]}"; do
     if [[ -z ${!key} ]]; then continue; fi
     game="${!key//%/%%}"
+    # Le panel ne modifie que cfg : le reste demeure en lecture seule.
+    directive=ReadOnlyPaths
+    if [[ $AC_SERVER_ACCESS == rw && $key == AC_SERVER_CFG_DIR ]]; then directive=ReadWritePaths; fi
     printf 'Environment="%s=%s"\n%s="-%s"\n' "$key" "$game" "$directive" "$game"
   done
   cat <<'UNIT'
