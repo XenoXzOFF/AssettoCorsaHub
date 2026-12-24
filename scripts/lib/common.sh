@@ -51,21 +51,6 @@ install_panel() {
   if [ -f .env ]; then chmod 600 .env; fi
 }
 
-create_password() {
-  local attempt
-  if [ ! -t 0 ]; then
-    echo "Terminal non interactif : le mot de passe du panel reste à créer (commande set-password)."
-    return 0
-  fi
-  for attempt in 1 2 3; do
-    if as_panel .venv/bin/python -m app set-password --if-missing; then
-      return 0
-    fi
-    [ "$attempt" -eq 3 ] || echo "Nouvel essai."
-  done
-  die "mot de passe non créé. Relancez ce script pour réessayer."
-}
-
 # Remplit un modèle de service : modèle, destination, compte (facultatif).
 render_template() {
   local content

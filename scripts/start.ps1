@@ -11,10 +11,8 @@ Push-Location $root
 try {
     if ($Simulation) {
         $env:ASM_SIMULATION = '1'
-        & $python -m app set-password --if-missing
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
-    & $python -m app
+    & $python -m app --supervise
     exit $LASTEXITCODE
 } finally {
     $env:ASM_SIMULATION = $previous

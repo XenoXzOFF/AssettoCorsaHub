@@ -1,9 +1,8 @@
 # Installe AssettoServer Manager sous Windows, sans droits administrateur.
 # Texte sans accents : Windows PowerShell 5.1 lirait mal ce fichier en UTF-8.
-# Utilisation : powershell -ExecutionPolicy Bypass -File scripts\install.ps1 [-StartAtLogon] [-SkipPassword]
+# Utilisation : powershell -ExecutionPolicy Bypass -File scripts\install.ps1 [-StartAtLogon]
 param(
-    [switch]$StartAtLogon,
-    [switch]$SkipPassword
+    [switch]$StartAtLogon
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -54,12 +53,9 @@ try {
         Invoke-Checked $python @('-m', 'venv', '.venv')
     }
     Invoke-Checked $venvPython @('-m', 'pip', 'install', '--disable-pip-version-check', '-q', '-r', 'requirements.txt')
-    if (-not $SkipPassword) {
-        Invoke-Checked $venvPython @('-m', 'app', 'set-password', '--if-missing')
-    }
     if ($StartAtLogon) {
         $user = "$env:USERDOMAIN\$env:USERNAME"
-        $action = New-ScheduledTaskAction -Execute $venvPython -Argument '-m app' -WorkingDirectory $root
+        $action = New-ScheduledTaskAction -Execute $venvPython -Argument '-m app --supervise' -WorkingDirectory $root
         $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
         $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero)
         Register-ScheduledTask -TaskName 'AssettoServer Manager' -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
@@ -67,6 +63,7 @@ try {
     }
     Write-Host 'Installation terminee. Lancez le panel avec :'
     Write-Host '  powershell -ExecutionPolicy Bypass -File scripts\start.ps1'
+    Invoke-Checked $venvPython @('-m', 'app', 'setup-code')
 } finally {
     Pop-Location
 }

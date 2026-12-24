@@ -30,7 +30,8 @@ def detect_version(path: Path) -> str | None:
     read_at, known = _read_versions.get(path, (float("-inf"), None))
     if time.monotonic() - read_at > 60:
         known = _version_from_logs(path / "logs")
-        _read_versions[path] = (time.monotonic(), known)
+        if known:
+            _read_versions[path] = (time.monotonic(), known)
     return known
 
 

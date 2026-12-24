@@ -19,6 +19,5 @@ if [ ! -x .venv/bin/python ]; then
 fi
 if [ "${1:-}" = "--simulation" ]; then
   export ASM_SIMULATION=1
-  .venv/bin/python -m app set-password --if-missing
 fi
-exec .venv/bin/python -m app
+exec .venv/bin/python -m app --supervise

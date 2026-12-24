@@ -1,33 +1,38 @@
 #!/usr/bin/env bash
-# Installe ou met à jour AssettoServer Manager sous Linux.
+# Installe, met à jour ou désinstalle AssettoServer Manager sous Linux.
 # En root : compte dédié ou root, au choix. Avec un compte ordinaire : dans ce compte.
 # Utilisation : bash scripts/install.sh [options], voir --help
 set -euo pipefail
 umask 022
 # shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+# shellcheck source=scripts/lib/linux.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/linux.sh"
 
 SERVICE_NAME="assettoserver-manager"
 SYSTEM_UNIT="/etc/systemd/system/$SERVICE_NAME.service"
 DEDICATED_DIR="/opt/assettoserver-manager"
+ARGUMENTS=("$@")
+ACTION=""
 ACCOUNT=""
 SERVICE=""
 NETWORK=""
-YES=0
-APT_UPDATED=0
 MISSING=()
 
 usage() {
   echo "Utilisation : bash scripts/install.sh [options]"
   echo "Sans option, le script pose les questions nécessaires."
   echo
+  echo "  --install          installer le panel"
+  echo "  --update           mettre à jour le panel, sans toucher aux données"
+  echo "  --uninstall        désinstaller le panel (voir scripts/uninstall.sh)"
   echo "  --account NOM      compte dédié, créé si besoin (en root)"
-  echo "  --root      faire tourner le panel en root (en root, déconseillé)"
+  echo "  --root             faire tourner le panel en root (en root, déconseillé)"
   echo "  --service          démarrage automatique avec systemd"
   echo "  --no-service       pas de démarrage automatique"
   echo "  --network ADRESSE  accès direct depuis le réseau, par cette IP ou ce nom"
-  echo "  --yes       ne rien demander, sauf le mot de passe du panel"
-  echo "  -h, --help  afficher cette aide"
+  echo "  --yes              ne rien demander"
+  echo "  -h,                --help  afficher cette aide"
 }
 
 while [ "$#" -gt 0 ]; do
@@ -37,6 +42,7 @@ while [ "$#" -gt 0 ]; do
       if [ "$1" = "--account" ]; then ACCOUNT="$2"; else NETWORK="$2"; fi
       shift
       ;;
+    --install | --update | --uninstall) ACTION="${1#--}" ;;
     --root) ACCOUNT="root" ;;
     --service) SERVICE=1 ;;
     --no-service) SERVICE=0 ;;
@@ -50,43 +56,70 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
-interactive() {
-  [ "$YES" -eq 0 ] && [ -t 0 ]
-}
-
-# Question oui/non. La réponse par défaut est oui.
-confirm() {
-  local answer
-  interactive || return 0
-  while true; do
-    read -r -p "$1 [O/n] " answer
-    case "$answer" in
-      "" | [oOyY]*) return 0 ;;
-      [nN]*) return 1 ;;
-    esac
-  done
-}
-
-valid_host() {
-  [[ "$1" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]
-}
-
 valid_account() {
   [[ "$1" =~ ^[a-z_][a-z0-9_-]{0,30}$ ]]
 }
 
-has_systemd() {
-  [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1
+is_installed() {
+  [ -f "$SYSTEM_UNIT" ] || [ -x "$DEDICATED_DIR/.venv/bin/python" ] || [ -x "$ROOT/.venv/bin/python" ]
 }
 
-server_address() {
-  local address
-  # Adresse par laquelle la session SSH en cours a joint ce serveur.
-  read -r _ _ address _ <<<"${SSH_CONNECTION:-}" || true
-  if ! valid_host "$address"; then
-    read -r address _ <<<"$(hostname -I 2>/dev/null || true)" || true
+# Première question : installer, mettre à jour ou désinstaller.
+choose_action() {
+  local answer default=1
+  if [ -z "$ACTION" ] && interactive; then
+    if is_installed; then default=2; fi
+    echo "Que voulez-vous faire ?"
+    echo "  1) Installer le panel"
+    echo "  2) Mettre à jour le panel : données, serveurs et réglages sont conservés"
+    echo "  3) Désinstaller le panel"
+    while [ -z "$ACTION" ]; do
+      read -r -p "Votre choix [$default] : " answer
+      case "${answer:-$default}" in
+        1) ACTION="install" ;;
+        2) ACTION="update" ;;
+        3) ACTION="uninstall" ;;
+        *) echo "Répondez 1, 2 ou 3." ;;
+      esac
+    done
   fi
-  if valid_host "$address"; then echo "$address"; fi
+  if [ "$ACTION" = "update" ] || [ "$ACTION" = "uninstall" ]; then
+    is_installed || die "le panel n'est pas installé sur cette machine."
+  fi
+}
+
+# Récupère la dernière version du dépôt, puis relance ce script s'il a changé.
+update_sources() {
+  local before after
+  [ -z "${ASM_SOURCES_UPDATED:-}" ] || return 0
+  if [ ! -e "$ROOT/.git" ] || ! command -v git >/dev/null 2>&1; then
+    echo "Ce dossier ne vient pas de git clone : la version présente ici est utilisée."
+    return 0
+  fi
+  before="$(git -c safe.directory="$ROOT" -C "$ROOT" rev-parse HEAD)"
+  git -c safe.directory="$ROOT" -C "$ROOT" pull --ff-only ||
+    die "récupération impossible. Vérifiez la connexion et : git -C $ROOT status"
+  after="$(git -c safe.directory="$ROOT" -C "$ROOT" rev-parse HEAD)"
+  if [ "$before" = "$after" ]; then
+    echo "Le dépôt est déjà à jour."
+    return 0
+  fi
+  export ASM_SOURCES_UPDATED=1
+  exec bash "$ROOT/scripts/install.sh" "${ARGUMENTS[@]}" --update
+}
+
+# Une mise à jour garde le compte et le service déjà en place.
+keep_installation() {
+  if [ -f "$SYSTEM_UNIT" ]; then
+    ACCOUNT="$(sed -n 's/^User=//p' "$SYSTEM_UNIT")"
+    SERVICE="${SERVICE:-1}"
+  elif [ -x "$DEDICATED_DIR/.venv/bin/python" ]; then
+    ACCOUNT="$(stat -c %U "$DEDICATED_DIR/data")"
+    SERVICE="${SERVICE:-0}"
+  else
+    ACCOUNT="root"
+    SERVICE="${SERVICE:-0}"
+  fi
 }
 
 choose_account() {
@@ -126,61 +159,6 @@ choose_account() {
     echo "Attention : le panel tournait avec le compte $current. Ses données ne sont pas déplacées."
     confirm "Continuer avec le compte $ACCOUNT ?" || die "installation annulée."
   fi
-}
-
-# Lance une commande avec les droits d'administration, seulement pour les paquets.
-as_root() {
-  if [ "$(id -u)" -eq 0 ]; then
-    "$@"
-  else
-    command -v sudo >/dev/null 2>&1 || die "sudo est introuvable. Relancez ce script en root."
-    sudo "$@"
-  fi
-}
-
-package_manager() {
-  local name
-  for name in apt-get dnf pacman; do
-    if command -v "$name" >/dev/null 2>&1; then
-      echo "$name"
-      return 0
-    fi
-  done
-  return 1
-}
-
-install_packages() {
-  case "$(package_manager || true)" in
-    apt-get)
-      if [ "$APT_UPDATED" -eq 0 ]; then
-        as_root apt-get -o DPkg::Lock::Timeout=120 update -q
-        APT_UPDATED=1
-      fi
-      as_root env DEBIAN_FRONTEND=noninteractive \
-        apt-get -o DPkg::Lock::Timeout=120 install -y -q "$@"
-      ;;
-    dnf) as_root dnf install -y "$@" ;;
-    pacman)
-      # Synchroniser seulement une base absente évite une mise à jour partielle.
-      if ! ls /var/lib/pacman/sync/*.db >/dev/null 2>&1; then as_root pacman -Sy; fi
-      as_root pacman -S --needed --noconfirm "$@"
-      ;;
-    *) die "gestionnaire de paquets non reconnu. Installez vous-même : $*" ;;
-  esac
-}
-
-has_library() {
-  PATH="$PATH:/usr/sbin:/sbin" ldconfig -p | grep -F "$1"
-}
-
-has_certificates() {
-  [ -s /etc/ssl/certs/ca-certificates.crt ] || [ -s /etc/pki/tls/certs/ca-bundle.crt ] ||
-    [ -s /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem ]
-}
-
-has_python() {
-  local python
-  python="$(find_python)" && "$python" -c 'import ensurepip, venv'
 }
 
 # Nom affiché, paquet, puis commande qui réussit si la dépendance est présente.
@@ -227,23 +205,6 @@ prepare_system() {
   PYTHON="$(find_python)"
 }
 
-install_python() {
-  case "$(package_manager || true)" in
-    apt-get)
-      install_packages python3 python3-venv
-      # Ubuntu 22.04 fournit Python 3.11 à côté de sa version par défaut.
-      has_python >/dev/null 2>&1 || install_packages python3.11 python3.11-venv ||
-        die "cette version du système ne fournit pas Python 3.11. Mettez le système à jour."
-      ;;
-    dnf)
-      install_packages python3
-      has_python >/dev/null 2>&1 || install_packages python3.11
-      ;;
-    pacman) install_packages python ;;
-    *) die "gestionnaire de paquets non reconnu. Installez Python 3.11 ou plus, puis relancez." ;;
-  esac
-}
-
 create_account() {
   local shell
   if id "$ACCOUNT" >/dev/null 2>&1; then
@@ -263,8 +224,16 @@ copy_program() {
     [ -n "$(ls -A "$PANEL_DIR")" ]; then
     die "$PANEL_DIR existe déjà et contient autre chose que le panel."
   fi
+  if [ -f "$PANEL_DIR/VERSION" ] && [ "$(cat "$PANEL_DIR/VERSION")" != "$(cat "$ROOT/VERSION")" ] &&
+    [ "$(sort -V "$PANEL_DIR/VERSION" "$ROOT/VERSION" | tail -n 1)" = "$(cat "$PANEL_DIR/VERSION")" ]; then
+    # Le panel a été mis à jour depuis sa page : ce dossier est plus ancien.
+    echo "Version $(cat "$PANEL_DIR/VERSION") conservée, plus récente que celle de ce dossier."
+    return 0
+  fi
   mkdir -p "$PANEL_DIR"
-  tar -C "$ROOT" --exclude=./.git --exclude=./.venv --exclude=./.env --exclude=./data -cf - . |
+  # Les fichiers retirés du projet ne doivent pas rester.
+  rm -rf "${PANEL_DIR:?}/app"
+  tar -C "$ROOT" --exclude=./.git --exclude=./.venv --exclude=./.env --exclude=./.update --exclude=./data -cf - . |
     tar -C "$PANEL_DIR" --no-same-owner -xf -
   if [ -f "$ROOT/.env" ] && [ ! -f "$PANEL_DIR/.env" ]; then
     cp "$ROOT/.env" "$PANEL_DIR/.env"
@@ -323,8 +292,14 @@ socket.create_connection((host, s.port), 2).close()' 2>/dev/null; then
 }
 
 setup_system_service() {
+  local unit
   render_template "$ROOT/packaging/systemd/$SERVICE_NAME-system.service" "$SYSTEM_UNIT" "$ACCOUNT"
+  # Une unité séparée remplace le programme quand le panel le demande.
+  for unit in "$SERVICE_NAME-update.service" "$SERVICE_NAME-update.path"; do
+    render_template "$ROOT/packaging/systemd/$unit" "/etc/systemd/system/$unit"
+  done
   systemctl daemon-reload
+  systemctl enable --quiet --now "$SERVICE_NAME-update.path"
   systemctl enable --quiet "$SERVICE_NAME.service"
   systemctl restart "$SERVICE_NAME.service"
   if ! wait_for_panel || ! systemctl is-active --quiet "$SERVICE_NAME.service"; then
@@ -363,16 +338,41 @@ show_access() {
     echo "Ouvrez le port TCP $port dans le pare-feu, si possible pour votre seule adresse."
     echo "Pour un accès par Internet, préférez un proxy HTTPS : docs/security.md"
   fi
+  echo
+  as_panel .venv/bin/python -m app setup-code
+}
+
+# Un port de jeu fermé empêche les joueurs d'entrer : « handshake failed ».
+offer_ports() {
+  if ! { command -v ufw >/dev/null 2>&1 && ufw status | grep "^Status: active" >/dev/null; } &&
+    ! { command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; }; then
+    return 0
+  fi
+  if interactive && confirm "Ouvrir dans le pare-feu les ports de jeu des serveurs enregistrés ?"; then
+    bash "$ROOT/scripts/open_ports.sh" || true
+  else
+    echo "Après avoir créé un serveur, ouvrez ses ports avec : bash scripts/open_ports.sh"
+  fi
 }
 
 [ "$(uname -s)" = "Linux" ] || die "ce script est réservé à Linux."
+
+choose_action
+if [ "$ACTION" = "uninstall" ]; then
+  if [ "$YES" -eq 1 ]; then exec bash "$ROOT/scripts/uninstall.sh" --yes; fi
+  exec bash "$ROOT/scripts/uninstall.sh"
+fi
+if [ "$ACTION" = "update" ]; then update_sources; fi
 
 if [ "$(id -u)" -ne 0 ]; then
   [ -z "$ACCOUNT" ] || die "--account et --root demandent les droits root (sudo bash scripts/install.sh)."
   prepare_system
   configure_access
   install_panel "$PYTHON"
-  create_password
+  if [ "$ACTION" = "update" ] && [ -z "$SERVICE" ] &&
+    [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$SERVICE_NAME.service" ]; then
+    SERVICE=1
+  fi
   if [ "${SERVICE:-0}" -eq 1 ]; then
     setup_user_service
   else
@@ -382,6 +382,7 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 0
 fi
 
+if [ "$ACTION" = "update" ]; then keep_installation; fi
 choose_account
 if [ "$ACCOUNT" != "root" ]; then
   PANEL_DIR="$DEDICATED_DIR"
@@ -407,7 +408,6 @@ if [ "$ACCOUNT" != "root" ]; then
   as_panel .venv/bin/python -m app --help >/dev/null ||
     die "le compte $ACCOUNT ne peut pas lancer le panel."
 fi
-create_password
 
 if [ -z "$SERVICE" ]; then
   SERVICE=0
@@ -431,3 +431,4 @@ else
   fi
 fi
 show_access
+offer_ports

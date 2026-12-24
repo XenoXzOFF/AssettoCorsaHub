@@ -4,7 +4,7 @@ Description=AssettoServer Manager
 
 [Service]
 WorkingDirectory=@ROOT@
-ExecStart="@ROOT@/.venv/bin/python" -m app
+ExecStart="@ROOT@/.venv/bin/python" -m app --supervise
 Restart=on-failure
 RestartSec=5
 # Les serveurs de jeu restent actifs quand le panel redémarre.

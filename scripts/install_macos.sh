@@ -29,7 +29,6 @@ if ! PYTHON="$(find_python)"; then
 fi
 
 install_panel "$PYTHON"
-create_password
 echo "Rappel : AssettoServer n'existe pas pour macOS. Utilisez le mode simulation sur ce Mac."
 
 if [ "$SERVICE" -eq 1 ]; then
@@ -39,6 +38,7 @@ if [ "$SERVICE" -eq 1 ]; then
   launchctl unload "$AGENT" 2>/dev/null || true
   render_template "$ROOT/packaging/launchd/assettoserver-manager.plist" "$AGENT"
   launchctl load "$AGENT"
+  .venv/bin/python -m app setup-code
   echo "Le panel démarrera avec votre session."
 else
   echo "Installation terminée. Lancez le panel avec : bash scripts/start.sh"

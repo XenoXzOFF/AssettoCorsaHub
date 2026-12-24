@@ -1,0 +1,9 @@
+# Remplace le programme avec les droits root. La demande ne contient qu'un
+# numéro de version : l'archive vient toujours des versions publiées du projet.
+[Unit]
+Description=AssettoServer Manager : mise à jour du panel
+
+[Service]
+Type=oneshot
+WorkingDirectory=@ROOT@
+ExecStart="@ROOT@/.venv/bin/python" -m app.updater

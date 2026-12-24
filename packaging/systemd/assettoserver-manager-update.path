@@ -1,0 +1,9 @@
+# Surveille les demandes de mise à jour déposées par le panel
+[Unit]
+Description=AssettoServer Manager : demande de mise à jour
+
+[Path]
+PathExists=@ROOT@/data/update-request.json
+
+[Install]
+WantedBy=multi-user.target

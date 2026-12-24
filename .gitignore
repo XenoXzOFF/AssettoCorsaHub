@@ -1,5 +1,6 @@
 # Secrets et données locales du panel
 .env
+.update/
 data/
 
 # Python

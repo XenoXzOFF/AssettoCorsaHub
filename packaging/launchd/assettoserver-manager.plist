@@ -8,6 +8,7 @@
     <string>@ROOT@/.venv/bin/python</string>
     <string>-m</string>
     <string>app</string>
+    <string>--supervise</string>
   </array>
   <key>WorkingDirectory</key><string>@ROOT@</string>
   <key>RunAtLoad</key><true/>

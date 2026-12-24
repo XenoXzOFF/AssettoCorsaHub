@@ -7,6 +7,7 @@ Wants=network-online.target
 [Service]
 User=@USER@
 WorkingDirectory=@ROOT@
+Environment=ASM_UPDATER=service
 ExecStart="@ROOT@/.venv/bin/python" -m app
 Restart=on-failure
 RestartSec=5
