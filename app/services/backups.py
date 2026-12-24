@@ -21,7 +21,9 @@ from app.services.system_info import free_space
 
 MANIFEST = "asm-manifest.json"
 KINDS = ("manual", "auto", "pre_update", "pre_edit", "pre_restore")
-SCOPES = ("config", "content", "full")
+SCOPES = ("config", "content", "program", "full")
+# Portées contenant le programme ; « program » exclut seulement content/.
+_WHOLE = ("program", "full")
 # Les sauvegardes automatiques tournent ; les autres ne sont jamais purgées.
 ROTATION = {"pre_edit": 30, "auto": 14}
 _EXCLUDED = {"logs", "crash", "cache"}
@@ -40,7 +42,9 @@ def _collect(root: Path, scope: str) -> list[str]:
                 for name in directories
                 if name.lower() not in _EXCLUDED and not name.startswith(".asm-")
             ]
-            if scope != "full":
+            if scope == "program":
+                directories[:] = [name for name in directories if name.lower() != "content"]
+            elif scope != "full":
                 wanted = {"cfg", "presets"} | ({"content"} if scope == "content" else set())
                 directories[:] = [name for name in directories if name.lower() in wanted]
         for name in files:
@@ -48,7 +52,7 @@ def _collect(root: Path, scope: str) -> list[str]:
             if path.is_symlink():
                 continue
             # À la racine : listes de joueurs et message d'accueil seulement.
-            if top_level and scope != "full" and path.suffix.lower() != ".txt":
+            if top_level and scope not in _WHOLE and path.suffix.lower() != ".txt":
                 continue
             found.append(str(normalize_relative((relative / name).as_posix())))
     return sorted(found)
@@ -154,7 +158,7 @@ class BackupManager:
             files = [name for name in names if name != MANIFEST]
             if _collect(root, scope):
                 self.create(installation_id, root, "pre_restore", scope)
-            if scope != "full" and MARKER in files:
+            if scope not in _WHOLE and MARKER in files:
                 raise ArchiveError("Contenu inattendu dans la sauvegarde.")
             return apply_files(staging, root, files, [], workdir / "rollback")
         except InstallError:

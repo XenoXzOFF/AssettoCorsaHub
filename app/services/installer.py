@@ -218,7 +218,9 @@ class Installer:
         *,
         download: Callable[..., bool] = download_asset,
         verify: Callable[[Path], None] = verify_executable,
+        min_free: int = MIN_FREE_BYTES,
     ) -> None:
+        self._min_free = min_free
         self._system = system
         self._download = download
         self._verify = verify
@@ -244,7 +246,7 @@ class Installer:
         self._check_target(path, mode, backup, is_running)
 
         report("disk", "Vérification de l'espace disque", 5)
-        needed = max(MIN_FREE_BYTES, asset.size * 6)
+        needed = max(self._min_free, asset.size * 6)
         available = free_space(path)
         if available < needed:
             raise InstallError(
