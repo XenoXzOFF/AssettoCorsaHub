@@ -40,7 +40,11 @@ class JobManager:
                 self._busy.discard(key)
 
     def start(
-        self, path: Path, action: str, work: Callable[[Callable[[Progress], None]], dict]
+        self,
+        path: Path,
+        action: str,
+        work: Callable[[Callable[[Progress], None]], dict],
+        label: str = "",
     ) -> str:
         """Lance la tâche et renvoie son identifiant."""
         reservation = self.reserve(path)
@@ -49,6 +53,7 @@ class JobManager:
         job = {
             "id": job_id,
             "action": action,
+            "label": label,
             "state": "running",
             "step": "start",
             "message": "Préparation",
@@ -83,6 +88,16 @@ class JobManager:
             self._jobs[job_id] = job
         threading.Thread(target=run, daemon=True, name=f"job-{action}").start()
         return job_id
+
+    def active(self) -> list[dict]:
+        """Tâches en cours, affichées en direct dans tous les onglets."""
+        with self._lock:
+            return [dict(job) for job in self._jobs.values() if job["state"] == "running"]
+
+    def busy(self) -> bool:
+        """Indique si une opération, longue ou brève, est en cours."""
+        with self._lock:
+            return bool(self._busy)
 
     def get(self, job_id: str) -> dict:
         with self._lock:

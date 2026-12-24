@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 import threading
 import time
@@ -19,6 +20,8 @@ MAX_FAILURES = 5
 WINDOW_SECONDS = 15 * 60
 MIN_PASSWORD = 12
 _PASSWORD_KEY = "admin_password_hash"
+_NAME_KEY = "admin_name"
+_NAME = re.compile(r"[\w.@-]{3,40}")
 
 
 class AuthError(PanelError):
@@ -62,14 +65,32 @@ class AuthService:
     def is_configured(self) -> bool:
         return self._db.get_setting(_PASSWORD_KEY) is not None
 
-    def set_password(self, password: str) -> None:
-        """Enregistre le mot de passe et ferme toutes les sessions."""
+    def name(self) -> str | None:
+        """Nom d'administrateur, absent des comptes créés avant la version 0.2."""
+        return self._db.get_setting(_NAME_KEY)
+
+    @staticmethod
+    def check_name(name: str) -> str:
+        name = name.strip()
+        if not _NAME.fullmatch(name):
+            raise PanelError("Le nom doit contenir de 3 à 40 lettres, chiffres, points ou tirets.")
+        return name
+
+    def set_name(self, name: str) -> None:
+        self._db.set_setting(_NAME_KEY, self.check_name(name))
+
+    @staticmethod
+    def check_password(password: str) -> None:
         if not MIN_PASSWORD <= len(password) <= 256:
             raise PanelError(f"Le mot de passe doit contenir au moins {MIN_PASSWORD} caractères.")
+
+    def set_password(self, password: str) -> None:
+        """Enregistre le mot de passe et ferme toutes les sessions."""
+        self.check_password(password)
         self._db.set_setting(_PASSWORD_KEY, self._hasher.hash(password))
         self._db.execute("DELETE FROM sessions")
 
-    def _register_attempt(self, client: str) -> None:
+    def register_attempt(self, client: str) -> None:
         """Compte la tentative avant la vérification, donc sans course possible."""
         limit = time.monotonic() - WINDOW_SECONDS
         with self._lock:
@@ -84,6 +105,10 @@ class AuthService:
                 raise TooManyAttemptsError("Trop de tentatives. Réessayez dans 15 minutes.")
             attempts.append(time.monotonic())
 
+    def clear_attempts(self, client: str) -> None:
+        with self._lock:
+            self._failures.pop(client, None)
+
     def _verify(self, password: str) -> bool:
         stored = self._db.get_setting(_PASSWORD_KEY)
         if stored is None:
@@ -93,13 +118,21 @@ class AuthService:
         except (VerificationError, InvalidHashError):
             return False
 
-    def login(self, password: str, client: str) -> Session:
-        self._register_attempt(client)
-        if not self._verify(password):
+    def login(self, password: str, client: str, name: str = "") -> Session:
+        self.register_attempt(client)
+        expected = self.name()
+        known = expected is None or secrets.compare_digest(
+            name.strip().casefold().encode(), expected.casefold().encode()
+        )
+        # Le mot de passe est toujours vérifié : la durée ne révèle pas le nom.
+        if not self._verify(password) or not known:
             self._db.log_operation(None, "login", "error", client)
-            raise AuthError("Mot de passe incorrect.")
-        with self._lock:
-            self._failures.pop(client, None)
+            raise AuthError("Nom ou mot de passe incorrect.")
+        self.clear_attempts(client)
+        return self.create_session()
+
+    def create_session(self) -> Session:
+        """Ouvre une session de douze heures."""
         session = Session(secrets.token_urlsafe(32), secrets.token_urlsafe(32))
         self._db.execute("DELETE FROM sessions WHERE expires < ?", time.time())
         self._db.execute(
@@ -130,10 +163,9 @@ class AuthService:
         self._db.execute("DELETE FROM sessions WHERE token_hash = ?", _digest(session.token))
 
     def change_password(self, current: str, new: str, client: str) -> None:
-        self._register_attempt(client)
+        self.register_attempt(client)
         if not self._verify(current):
             raise PanelError("Le mot de passe actuel est incorrect.")
         self.set_password(new)
-        with self._lock:
-            self._failures.pop(client, None)
+        self.clear_attempts(client)
         self._db.log_operation(None, "password_changed")

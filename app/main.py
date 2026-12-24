@@ -16,7 +16,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import __version__
-from app.api import account, files, installations, server
+from app.api import account, files, installations, live, server
 from app.core.config import Settings, load_settings
 from app.core.errors import PanelError
 from app.panel import Panel
@@ -99,7 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         logger.error("Erreur sur %s", request.url.path, exc_info=exc)
         return _error(500, "internal", "Erreur interne : consultez les logs du panel.")
 
-    for module in (account, installations, server, files):
+    for module in (account, installations, server, files, live):
         app.include_router(module.router)
     app.mount("/static", StaticFiles(directory=BASE / "static", check_dir=False), name="static")
     templates = Jinja2Templates(directory=BASE / "templates")

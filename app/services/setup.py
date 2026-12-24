@@ -9,13 +9,13 @@ from __future__ import annotations
 import os
 import re
 import secrets
+import threading
 from pathlib import Path
 
-from app.core.errors import ConflictError, PanelError
+from app.core.errors import ConflictError
 from app.services.auth import AuthError, AuthService, Session
 
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-_NAME = re.compile(r"[\w.@-]{3,40}")
 
 
 def _normalize(code: str) -> str:
@@ -28,6 +28,7 @@ class SetupService:
     def __init__(self, auth: AuthService, path: Path) -> None:
         self._auth = auth
         self._path = path
+        self._lock = threading.Lock()
 
     def code(self) -> str | None:
         """Code d'installation, créé au besoin ; None si le compte existe."""
@@ -58,11 +59,11 @@ class SetupService:
 
     def complete(self, code: str, name: str, password: str, client: str) -> Session:
         """Crée le compte puis ouvre la première session."""
-        self.check(code, client)
-        name = name.strip()
-        if not _NAME.fullmatch(name):
-            raise PanelError("Le nom doit contenir de 3 à 40 lettres, chiffres, points ou tirets.")
-        self._auth.set_password(password)
-        self._auth.set_name(name)
-        self._path.unlink(missing_ok=True)
-        return self._auth.create_session()
+        with self._lock:
+            self.check(code, client)
+            name = self._auth.check_name(name)
+            self._auth.check_password(password)
+            self._auth.set_name(name)
+            self._auth.set_password(password)
+            self._path.unlink(missing_ok=True)
+            return self._auth.create_session()

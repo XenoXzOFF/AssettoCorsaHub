@@ -38,6 +38,8 @@ class Settings:
     cookie_secure: bool = False
     simulation: bool = False
     max_upload_bytes: int = 2 * 1024**3
+    # Défini par le lancement : « service » ou « supervisor », sinon None.
+    updater: str | None = None
 
 
 def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
@@ -62,4 +64,5 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         cookie_secure=_flag(values.get("ASM_COOKIE_SECURE", "0")),
         simulation=simulation,
         max_upload_bytes=upload * 1024**2,
+        updater=values.get("ASM_UPDATER") or None,
     )

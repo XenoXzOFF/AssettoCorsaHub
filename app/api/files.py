@@ -51,6 +51,15 @@ class BackupBody(BaseModel):
     scope: Literal["config", "content", "program", "full"] = "config"
 
 
+class LinkBody(BaseModel):
+    url: str = Field(default="", max_length=2000)
+    version: str = Field(default="", max_length=60)
+
+
+class DownloadsBody(BaseModel):
+    items: dict[str, LinkBody] = Field(max_length=500)
+
+
 class ConfirmBody(BaseModel):
     confirm: Literal[True]
 
@@ -141,9 +150,7 @@ def read_traffic(root: RootDep, panel: PanelDep) -> dict:
 
 
 @router.post("/traffic")
-def edit_traffic(
-    installation_id: int, body: TrafficBody, root: RootDep, panel: PanelDep
-) -> dict:
+def edit_traffic(installation_id: int, body: TrafficBody, root: RootDep, panel: PanelDep) -> dict:
     """Ajoute, modifie, supprime, active ou désactive des voitures."""
     if body.action != "add" and not body.ids:
         raise PanelError("Sélectionnez au moins une voiture.")
@@ -233,6 +240,21 @@ def delete_content(
     return {"ok": True}
 
 
+@router.get("/downloads")
+def read_downloads(installation_id: int, root: RootDep, panel: PanelDep) -> dict:
+    """Contenu utilisé et liens annoncés par « Install missing content »."""
+    return panel.downloads.describe(installation_id, root)
+
+
+@router.post("/downloads")
+def publish_downloads(
+    installation_id: int, body: DownloadsBody, root: RootDep, panel: PanelDep
+) -> dict:
+    """Enregistre les liens et prépare les fichiers servis par le panel."""
+    wanted = {key: value.model_dump() for key, value in body.items.items()}
+    return {"job": panel.publish_downloads(installation_id, root, wanted)}
+
+
 @router.get("/backups")
 def list_backups(installation_id: int, panel: PanelDep) -> list[dict]:
     panel.installations.get(installation_id)
@@ -240,9 +262,7 @@ def list_backups(installation_id: int, panel: PanelDep) -> list[dict]:
 
 
 @router.post("/backups")
-def create_backup(
-    installation_id: int, body: BackupBody, root: RootDep, panel: PanelDep
-) -> dict:
+def create_backup(installation_id: int, body: BackupBody, root: RootDep, panel: PanelDep) -> dict:
     with panel.jobs.reserve(root):
         result = panel.backups.create(installation_id, root, "manual", body.scope)
     panel.db.log_operation(installation_id, "backup_created", detail=result["id"])

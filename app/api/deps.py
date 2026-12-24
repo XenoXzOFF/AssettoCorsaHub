@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Annotated
@@ -55,6 +56,7 @@ def event_stream(
     *,
     interval: float,
     finished: Callable[[dict], bool] = lambda _data: False,
+    only_changes: bool = False,
 ) -> StreamingResponse:
     """Flux SSE qui s'arrête à la déconnexion ou à la fin de la session."""
     panel: Panel = request.app.state.panel
@@ -65,6 +67,7 @@ def event_stream(
         return read()
 
     async def generate() -> AsyncIterator[str]:
+        last, sent = "", time.monotonic()
         while not await request.is_disconnected():
             try:
                 data = await run_in_threadpool(step)
@@ -72,7 +75,14 @@ def event_stream(
                 failure = json.dumps({"code": exc.code, "message": exc.message})
                 yield f"event: failure\ndata: {failure}\n\n"
                 return
-            yield f"data: {json.dumps(data)}\n\n"
+            text = json.dumps(data)
+            if not only_changes or text != last:
+                last, sent = text, time.monotonic()
+                yield f"data: {text}\n\n"
+            elif time.monotonic() - sent > 10:
+                # Empêche un proxy de fermer un flux silencieux.
+                sent = time.monotonic()
+                yield ": actif\n\n"
             if finished(data):
                 return
             await anyio.sleep(interval)

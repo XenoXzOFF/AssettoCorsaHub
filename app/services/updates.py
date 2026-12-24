@@ -15,7 +15,7 @@ from pathlib import Path
 from app.core.errors import ConflictError, PanelError
 from app.core.files import atomic_write
 from app.services.panel_releases import PanelCatalog, PanelRelease, choose, number, refusal
-from app.updater import Updater, UpdateError
+from app.updater import UpdateError, Updater
 
 logger = logging.getLogger("asm.updates")
 CHECK_SECONDS = 30 * 60

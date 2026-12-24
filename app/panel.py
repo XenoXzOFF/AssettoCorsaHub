@@ -3,24 +3,34 @@
 from __future__ import annotations
 
 import logging
+import secrets
+import shutil
+import socket
 import threading
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from app import __version__
 from app.core.config import Settings
 from app.core.database import Database
-from app.core.errors import ConflictError, PanelError
+from app.core.errors import ConflictError, PanelError, UnsupportedPlatformError
 from app.core.paths import validate_install_dir
+from app.services import overview, players, rcon
 from app.services.auth import AuthService
 from app.services.backups import BackupManager
 from app.services.config_files import ConfigFiles
+from app.services.downloads import Downloads
+from app.services.ini import IniDocument
 from app.services.installations import InstallationRegistry
 from app.services.installer import Installer, InstallMode, Progress
 from app.services.jobs import JobManager
+from app.services.live import LiveState
+from app.services.panel_releases import PanelCatalog
 from app.services.processes import ProcessManager, default_command
-from app.services.releases import ReleaseCatalog
+from app.services.releases import ReleaseCatalog, asset_name_for
+from app.services.setup import SetupService
 from app.services.simulation import (
     SimulatedCatalog,
     simulated_command,
@@ -28,12 +38,23 @@ from app.services.simulation import (
     simulated_system,
 )
 from app.services.system_info import detect_system
+from app.services.updates import UpdateService
+from app.services.yaml_config import update_options
 
 logger = logging.getLogger("asm.panel")
 
 
 def _comparable(version: str | None) -> str:
     return (version or "").removeprefix("v").split("+")[0]
+
+
+def _is_free(port: int) -> bool:
+    """Teste sur toutes les interfaces, comme AssettoServer."""
+    try:
+        socket.create_server(("", port)).close()
+    except OSError:
+        return False
+    return True
 
 
 class Panel:
@@ -58,6 +79,17 @@ class Panel:
             self.catalog = ReleaseCatalog()
             self.installer = Installer(self.system)
         self.processes = ProcessManager(self.db, settings.data_dir / "run", command)
+        self.setup = SetupService(self.auth, settings.data_dir / "setup-code.txt")
+        self.downloads = Downloads(self.db, settings.data_dir / "downloads")
+        self.updates = UpdateService(
+            __version__,
+            settings.data_dir,
+            "simulation" if settings.simulation else settings.updater,
+            catalog=None if settings.simulation else PanelCatalog(),
+            busy=self.jobs.busy,
+            backup_servers=self.backup_configs,
+        )
+        self.live = LiveState(self)
         self._stop = threading.Event()
         if settings.simulation and not self.installations.list():
             self._seed_simulation()
@@ -67,6 +99,28 @@ class Panel:
         if not target.exists():
             self.installer.run(target, self.catalog.by_tag("v0.0.1-simulation"))
         self.installations.add("Serveur de simulation", target)
+
+    def describe_system(self) -> dict:
+        """Résultat de la détection, avec l'archive officielle correspondante."""
+        info = self.system.to_dict()
+        try:
+            info["asset"] = asset_name_for(self.system.os, self.system.arch)
+            info["unsupported_reason"] = None
+        except UnsupportedPlatformError as exc:
+            info["asset"] = None
+            info["unsupported_reason"] = exc.message
+        usage = shutil.disk_usage(self.settings.data_dir)
+        info["disk"] = {"free": usage.free, "total": usage.total}
+        info["suggested_path"] = str(self._free_folder())
+        return info
+
+    def _free_folder(self) -> Path:
+        """Premier dossier libre, pour enchaîner l'installation de plusieurs serveurs."""
+        base = self.settings.data_dir / "servers"
+        if not (base / "assettoserver").exists():
+            return base / "assettoserver"
+        number = next(n for n in range(2, 10_000) if not (base / f"assettoserver-{n}").exists())
+        return base / f"assettoserver-{number}"
 
     # --- Installation et mise à jour -------------------------------------
 
@@ -81,7 +135,7 @@ class Panel:
             result = self.installer.run(path, release, on_progress=progress)
             return {**asdict(result), "installation": self.installations.add(name, path)}
 
-        return self.jobs.start(path, "install", work)
+        return self.jobs.start(path, "install", work, name)
 
     def change_version(self, installation_id: int, mode: InstallMode, tag: str | None) -> str:
         """Met à jour, répare ou réinstalle, après une sauvegarde obligatoire."""
@@ -111,7 +165,7 @@ class Panel:
             self.db.log_operation(installation_id, mode.value, detail=result.version)
             return asdict(result)
 
-        return self.jobs.start(path, mode.value, work)
+        return self.jobs.start(path, mode.value, work, installation["name"])
 
     def check_update(self, installation_id: int) -> dict:
         """Compare la version installée à la dernière version stable."""
@@ -130,11 +184,14 @@ class Panel:
         path = self.installations.path(installation_id)
         with self.jobs.reserve(path):
             self.processes.start(installation_id, path)
+        self.live.refresh()
 
     def stop_server(self, installation_id: int) -> bool:
         path = self.installations.path(installation_id)
         with self.jobs.reserve(path):
-            return self.processes.stop(installation_id, path)
+            graceful = self.processes.stop(installation_id, path)
+        self.live.refresh()
+        return graceful
 
     def restart_server(self, installation_id: int) -> None:
         path = self.installations.path(installation_id)
@@ -142,12 +199,87 @@ class Panel:
             if self.processes.is_running(installation_id, path):
                 self.processes.stop(installation_id, path)
             self.processes.start(installation_id, path)
+        self.live.refresh()
 
     def require_stopped(self, installation_id: int, path: Path) -> None:
         if self.processes.is_running(installation_id, path):
             raise ConflictError("Arrêtez d'abord le serveur.")
 
-    # --- Sauvegardes automatiques ----------------------------------------
+        # --- Console et joueurs --------------------------------------------------
+
+    def command(self, installation_id: int, root: Path, text: str) -> str:
+        """Envoie une commande RCON au serveur démarré."""
+        port, password = overview.rcon_settings(root)
+        if not port or not password:
+            raise ConflictError("Console inactive : activez-la depuis la page Console.")
+        if self.settings.simulation or not self.processes.is_running(installation_id, root):
+            raise ConflictError("Aucun serveur AssettoServer réel n'est démarré.")
+        answer = rcon.execute(port, password, text)
+        # La commande peut contenir un secret : seul son premier mot est conservé.
+        name = text.strip().removeprefix("/").split()[0]
+        self.db.log_operation(installation_id, "console", detail=name)
+        return answer
+
+    def enable_console(self, installation_id: int, root: Path) -> int:
+        """Choisit un port RCON libre et, au besoin, un mot de passe administrateur."""
+        with self.jobs.reserve(root):
+            text, revision = self.configs.read(root, "server_cfg.ini")
+            current = IniDocument(text).get("SERVER", "ADMIN_PASSWORD") or ""
+            if len(current) < 8:
+
+                def secure(source: str) -> str:
+                    document = IniDocument(source)
+                    document.set("SERVER", "ADMIN_PASSWORD", secrets.token_urlsafe(18))
+                    return str(document)
+
+                self.configs.edit(installation_id, root, "server_cfg.ini", revision, secure)
+            port, _password = overview.rcon_settings(root)
+            if not port:
+                used = {
+                    overview.rcon_settings(Path(item["path"]))[0]
+                    for item in self.installations.list()
+                }
+                port = next(p for p in range(9700, 65535) if p not in used and _is_free(p))
+                _text, revision = self.configs.read(root, "extra_cfg.yml")
+                self.configs.edit(
+                    installation_id,
+                    root,
+                    "extra_cfg.yml",
+                    revision,
+                    lambda source: update_options(source, {"RconPort": port}),
+                )
+        self.db.log_operation(installation_id, "console_enabled")
+        return port
+
+    def players(self, installation_id: int, root: Path) -> list[dict]:
+        if self.settings.simulation or not self.processes.is_running(installation_id, root):
+            return []
+        return players.connected(overview.describe(root, running=False)["http_port"])
+
+    def exclude(self, installation_id: int, root: Path, action: str, **target) -> str:
+        """Exclut ou bannit un joueur encore présent à son emplacement."""
+        connected = self.players(installation_id, root)
+        return self.command(installation_id, root, players.command(action, connected, **target))
+
+        # --- Téléchargements ----------------------------------------------------
+
+    def publish_downloads(self, installation_id: int, root: Path, wanted: dict) -> str:
+        def work(progress: Callable[[Progress], None]) -> dict:
+            result = self.downloads.publish(
+                installation_id,
+                root,
+                wanted,
+                lambda: self.backups.create(installation_id, root, "pre_edit"),
+                progress,
+            )
+            detail = f"{result['links']} lien(s), {result['hosted']} fichier(s)"
+            self.db.log_operation(installation_id, "downloads_published", detail=detail)
+            return result
+
+        label = self.installations.get(installation_id)["name"]
+        return self.jobs.start(root, "publish", work, label)
+
+        # --- Sauvegardes automatiques ----------------------------------------
 
     @staticmethod
     def _auto_key(installation_id: int) -> str:
@@ -180,7 +312,29 @@ class Panel:
                 logger.warning("Sauvegarde automatique impossible (%s) : %s", item["name"], exc)
         return created
 
+    def backup_configs(self) -> None:
+        """Sauvegarde les configurations avant une mise à jour du panel."""
+        for item in self.installations.list():
+            if item["available"]:
+                path = Path(item["path"])
+                with self.jobs.reserve(path):
+                    self.backups.create(item["id"], path, "pre_update")
+
     def start_scheduler(self) -> None:
+        """Lance les sauvegardes, la recherche de versions et l'hébergement."""
+        self.downloads.start()
+
+        def watch_releases() -> None:
+            while True:
+                try:
+                    self.updates.check()
+                except Exception:
+                    logger.exception("Échec de la recherche de versions")
+                if self._stop.wait(60):
+                    return
+
+        threading.Thread(target=watch_releases, daemon=True, name="releases").start()
+
         def loop() -> None:
             while not self._stop.wait(300):
                 try:
@@ -193,3 +347,4 @@ class Panel:
     def close(self) -> None:
         """Arrête le planificateur ; les serveurs de jeu continuent."""
         self._stop.set()
+        self.downloads.host.stop()

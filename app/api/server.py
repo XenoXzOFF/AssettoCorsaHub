@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from app.api.deps import PanelDep, RootDep, event_stream, require_session
-from app.core.errors import ConflictError
-from app.services import logs, overview, rcon
+from app.api.deps import PanelDep, RootDep, require_session
+from app.services import logs, overview, players
 
 router = APIRouter(
     prefix="/api/installations/{installation_id}",
@@ -23,23 +22,20 @@ class CommandBody(BaseModel):
     command: str = Field(max_length=500)
 
 
+class PlayerBody(BaseModel):
+    slot: int = Field(ge=0, le=1000)
+    name: str = Field(max_length=200)
+    reason: str = Field(default="", max_length=200)
+
+
+class ListBody(BaseModel):
+    ids: list[str] = Field(max_length=10_000)
+
+
 @router.get("/status")
-def status(installation_id: int, root: RootDep, panel: PanelDep) -> dict:
+def status(installation_id: int, _root: RootDep, panel: PanelDep) -> dict:
     """État du processus et informations du serveur."""
-    process = panel.processes.status(installation_id, root)
-    running = process["state"] == "running"
-    info = overview.describe(root, running=running and not panel.settings.simulation)
-    if running and not panel.settings.simulation and info["live"] is None:
-        # Le processus existe, mais son API HTTP ne répond pas encore.
-        process["state"] = "starting" if process["uptime"] < 60 else "running"
-    return {"process": process, "server": info}
-
-
-@router.get("/events")
-def events(
-    installation_id: int, root: RootDep, request: Request, panel: PanelDep
-) -> StreamingResponse:
-    return event_stream(request, lambda: status(installation_id, root, panel), interval=2)
+    return panel.live.server(panel.installations.get(installation_id))
 
 
 @router.post("/start")
@@ -88,17 +84,48 @@ def download_log(installation_id: int, name: str, root: RootDep, panel: PanelDep
 def console_state(root: RootDep) -> dict:
     """Indique si la console RCON officielle est activée."""
     port, password = overview.rcon_settings(root)
-    return {"available": bool(port and password)}
+    return {"available": bool(port and password), "port": port}
 
 
 @router.post("/console")
 def console(installation_id: int, body: CommandBody, root: RootDep, panel: PanelDep) -> dict:
-    port, password = overview.rcon_settings(root)
-    if not port or not password:
-        raise ConflictError("Console inactive : définissez RconPort dans extra_cfg.yml.")
-    if panel.settings.simulation or not panel.processes.is_running(installation_id, root):
-        raise ConflictError("Aucun serveur AssettoServer réel n'est démarré.")
-    answer = rcon.execute(port, password, body.command)
-    # La commande peut contenir un secret : seul son premier mot est conservé.
-    panel.db.log_operation(installation_id, "console", detail=body.command.split()[0])
-    return {"output": answer}
+    return {"output": panel.command(installation_id, root, body.command)}
+
+
+@router.post("/console/enable")
+def enable_console(installation_id: int, root: RootDep, panel: PanelDep) -> dict:
+    """Active RCON ; le serveur l'ouvre à son prochain démarrage."""
+    port = panel.enable_console(installation_id, root)
+    return {"port": port, "restart_required": panel.processes.is_running(installation_id, root)}
+
+
+@router.get("/players")
+def list_players(installation_id: int, root: RootDep, panel: PanelDep) -> list[dict]:
+    return panel.players(installation_id, root)
+
+
+@router.post("/players/{action}")
+def exclude_player(
+    installation_id: int,
+    action: Literal["kick", "ban"],
+    body: PlayerBody,
+    root: RootDep,
+    panel: PanelDep,
+) -> dict:
+    return {"output": panel.exclude(installation_id, root, action, **body.model_dump())}
+
+
+@router.get("/lists/{name}")
+def read_list(name: str, root: RootDep) -> dict:
+    """Administrateurs, joueurs autorisés ou joueurs bannis."""
+    return {"ids": players.read_list(root, name)}
+
+
+@router.put("/lists/{name}")
+def write_list(
+    installation_id: int, name: str, body: ListBody, root: RootDep, panel: PanelDep
+) -> dict:
+    with panel.jobs.reserve(root):
+        players.write_list(root, name, body.ids)
+    panel.db.log_operation(installation_id, "list_saved", detail=name)
+    return {"ids": players.read_list(root, name)}

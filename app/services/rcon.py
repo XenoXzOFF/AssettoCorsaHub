@@ -48,7 +48,8 @@ def _receive(connection: socket.socket) -> tuple[int, int, str]:
 
 def execute(port: int, password: str, command: str, timeout: float = 5) -> str:
     """Envoie une commande au serveur local et renvoie sa réponse."""
-    command = command.strip()
+    # Le « / » du tchat n'existe pas en RCON : AssettoServer refuserait la commande.
+    command = command.strip().removeprefix("/")
     if not command or len(command) > 500 or any(ord(char) < 32 for char in command):
         raise PanelError("Commande vide, trop longue ou contenant un caractère interdit.")
     try:

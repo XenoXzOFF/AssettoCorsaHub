@@ -2,17 +2,14 @@
 
 from __future__ import annotations
 
-import shutil
-
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.deps import PanelDep, event_stream, require_session
-from app.core.errors import ConflictError, UnsupportedPlatformError
+from app.core.errors import ConflictError
 from app.core.paths import validate_install_dir
 from app.services.installer import InstallMode
-from app.services.releases import asset_name_for
 from app.services.system_info import free_space
 
 router = APIRouter(prefix="/api", tags=["Installations"], dependencies=[Depends(require_session)])
@@ -38,6 +35,12 @@ class VersionBody(BaseModel):
     version: str | None = Field(default=None, max_length=60)
 
 
+class HostingBody(BaseModel):
+    enabled: bool
+    port: int = Field(ge=1024, le=65535)
+    address: str = Field(default="", max_length=300)
+
+
 class RemoveBody(BaseModel):
     confirmation: str = Field(max_length=200)
     delete_files: bool = False
@@ -46,17 +49,7 @@ class RemoveBody(BaseModel):
 @router.get("/system")
 def system(panel: PanelDep) -> dict:
     """Résultat de la détection, avec l'archive officielle correspondante."""
-    info = panel.system.to_dict()
-    try:
-        info["asset"] = asset_name_for(panel.system.os, panel.system.arch)
-        info["unsupported_reason"] = None
-    except UnsupportedPlatformError as exc:
-        info["asset"] = None
-        info["unsupported_reason"] = exc.message
-    usage = shutil.disk_usage(panel.settings.data_dir)
-    info["disk"] = {"free": usage.free, "total": usage.total}
-    info["suggested_path"] = str(panel.settings.data_dir / "servers" / "assettoserver")
-    return info
+    return panel.describe_system()
 
 
 @router.get("/check-path")
@@ -109,6 +102,7 @@ def remove_installation(installation_id: int, body: RemoveBody, panel: PanelDep)
         panel.installations.remove(
             installation_id, body.confirmation, delete_files=body.delete_files
         )
+        panel.downloads.forget(installation_id)
     return {"ok": True}
 
 
@@ -138,6 +132,12 @@ def job_events(job_id: str, request: Request, panel: PanelDep) -> StreamingRespo
         interval=0.4,
         finished=lambda data: data["state"] != "running",
     )
+
+
+@router.put("/downloads")
+def configure_downloads(body: HostingBody, panel: PanelDep) -> dict:
+    """Hébergement public des voitures et circuits sans lien."""
+    return panel.downloads.configure(body.enabled, body.port, body.address)
 
 
 @router.get("/operations")

@@ -30,13 +30,15 @@ def download_asset(
     destination: Path,
     on_progress: ProgressCallback | None = None,
     client: httpx.Client | None = None,
+    *,
+    prefix: str = DOWNLOAD_PREFIX,
 ) -> bool:
     """Télécharge une archive et contrôle sa taille puis son SHA-256.
 
     Renvoie True si une somme de contrôle officielle a été vérifiée, False si
     le projet n'en publie pas pour cette version.
     """
-    if not asset.url.startswith(DOWNLOAD_PREFIX):
+    if not asset.url.startswith(prefix):
         raise DownloadError("L'adresse de téléchargement n'est pas officielle.")
     owned = client is None
     http = client or httpx.Client(timeout=60, headers={"User-Agent": "AssettoServer-Manager"})
