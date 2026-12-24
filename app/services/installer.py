@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import filecmp
 import json
+import secrets
 import shutil
 import subprocess
 import tempfile
@@ -141,7 +142,10 @@ def write_initial_config(path: Path) -> list[str]:
     for name in ("tracks", "cars"):
         (path / "content" / name).mkdir(parents=True, exist_ok=True)
     created = []
-    for name, content in (("server_cfg.ini", SERVER_CFG), ("entry_list.ini", ENTRY_LIST)):
+    # AssettoServer refuse de démarrer si le mot de passe administrateur est vide.
+    password = f"ADMIN_PASSWORD={secrets.token_hex(12)}"
+    server_cfg = SERVER_CFG.replace("ADMIN_PASSWORD=", password)
+    for name, content in (("server_cfg.ini", server_cfg), ("entry_list.ini", ENTRY_LIST)):
         target = cfg / name
         if not target.exists():
             target.write_text(content, encoding="utf-8", newline="\n")
@@ -174,7 +178,7 @@ def _is_user_file(relative: str) -> bool:
     return relative.split("/", 1)[0].lower() in USER_DIRS
 
 
-def _apply(
+def apply_files(
     staging: Path, target: Path, files: list[str], obsolete: list[str], rollback: Path
 ) -> int:
     """Remplace les fichiers du programme et annule tout en cas d'échec."""
@@ -334,7 +338,7 @@ class Installer:
         obsolete = [
             f for f in previous if isinstance(f, str) and not (f in extracted or _is_user_file(f))
         ]
-        changed = _apply(staging, path, files, obsolete, workdir / "rollback")
+        changed = apply_files(staging, path, files, obsolete, workdir / "rollback")
 
         report("config", "Création de la configuration initiale", 96)
         write_initial_config(path)

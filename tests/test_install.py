@@ -29,6 +29,28 @@ WINDOWS = SystemInfo("windows", "x64", "Windows de test", "3.12.0", "windows", F
 NAME = "assetto-server-win-x64.zip"
 
 
+@pytest.fixture(autouse=True)
+def plenty_of_space(monkeypatch):
+    """Les tests ne dépendent pas de la place libre sur la machine."""
+    monkeypatch.setattr(installer_module, "free_space", lambda _path: 10 * 1024**3)
+
+
+def test_install_refuses_full_disk(tmp_path, monkeypatch):
+    monkeypatch.setattr(installer_module, "free_space", lambda _path: 1024)
+    with pytest.raises(InstallError, match="Espace disque"):
+        make_installer({"AssettoServer.exe": "v1"}).run(tmp_path / "s", make_release("v1"))
+    assert not (tmp_path / "s").exists()
+
+
+def test_initial_admin_password_is_random(tmp_path):
+    configs = []
+    for name in ("a", "b"):
+        installer_module.write_initial_config(tmp_path / name)
+        configs.append((tmp_path / name / "cfg/server_cfg.ini").read_text())
+    assert "ADMIN_PASSWORD=\n" not in configs[0]
+    assert configs[0] != configs[1]
+
+
 def make_release(tag: str, sha256: str | None = None, size: int = 10) -> Release:
     asset = Asset(NAME, f"{DOWNLOAD_PREFIX}{tag}/{NAME}", size, sha256)
     return Release(tag, False, "", "", (asset,))

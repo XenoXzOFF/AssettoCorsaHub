@@ -26,11 +26,11 @@ def main(argv: list[str]) -> int:
         # Une seule ligne par étape, pour garder une sortie lisible.
         if progress.step not in seen:
             seen.add(progress.step)
-     print(f"{progress.percent:3d} %  {progress.step} : {progress.message}")
+            print(f"{progress.percent:3d} %  {progress.step} : {progress.message}")
 
     try:
         release = ReleaseCatalog().latest_stable()
- result = Installer(detect_system()).run(
+        result = Installer(detect_system()).run(
             Path(argv[0]).resolve(), release, on_progress=show
         )
     except PanelError as exc:
