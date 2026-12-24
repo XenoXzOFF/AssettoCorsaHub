@@ -44,6 +44,6 @@ La console utilise l'interface officielle d'AssettoServer, désactivée par déf
 
 1. Dans **Options AssettoServer**, donnez à `RconPort` un port libre, par exemple `9700`.
 2. Redémarrez le serveur.
-3. Envoyez une commande, par exemple `/help`.
+3. Envoyez une commande, par exemple `say Bonjour`. Les commandes s'écrivent sans `/`.
 
 Le panel se connecte avec le mot de passe administrateur du serveur. N'ouvrez pas ce port sur Internet. L'historique ne garde que le premier mot de chaque commande.

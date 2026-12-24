@@ -4,7 +4,7 @@ Le panel lit des variables d'environnement qui commencent par `ASM_`, ainsi que 
 
 ## Modèle de fichier .env
 
-Créez un fichier nommé `.env` à la racine et copiez-y ce modèle. Ce fichier est ignoré par Git. Le mot de passe du panel ne s'y règle pas : utilisez la commande `set-password`.
+Créez un fichier nommé `.env` à la racine et copiez-y ce modèle. Ce fichier est ignoré par Git. Le mot de passe du panel ne s'y règle pas : il se choisit au premier lancement, dans le navigateur.
 
 ```ini
 # Adresse et port d'écoute du panel
@@ -33,6 +33,7 @@ ASM_SIMULATION=0
 | `ASM_DATA_DIR` | `data/panel` | Dossier de données du panel |
 | `ASM_MAX_UPLOAD_MB` | `2048` | Taille maximale d'un ZIP importé |
 | `ASM_SIMULATION` | `0` | `1` active le faux serveur, avec le dossier `data/simulation` par défaut |
+| `ASM_UPDATER` | vide | Défini par les scripts de lancement (`service` ou `supervisor`) ; ne pas le modifier |
 
 Pour les options à activer, `1`, `true`, `yes`, `oui` et `on` sont acceptés.
 

@@ -121,6 +121,40 @@ export async function dashboard(context) {
   ];
 }
 
+const PORTS = { tcp: "TCP (jeu)", udp: "UDP (jeu)", http: "TCP (informations)" };
+
+// Traduit le diagnostic en une explication et, si possible, en une solution.
+function explain({ running, ports, attempt, firewall }) {
+  if (!running) return ["Le serveur est arrêté : personne ne peut s'y connecter. Démarrez-le, puis relancez le diagnostic."];
+  const silent = ports.filter((port) => !port.answers);
+  if (silent.length) {
+    return [t("Ne répond pas, même depuis cette machine : {ports}. Vérifiez que ces ports ne sont pas pris par un autre programme, puis lisez le journal « Dernier démarrage ».",
+      { ports: silent.map((port) => `${port.port} ${PORTS[port.kind]}`).join(", ") })];
+  }
+  if (!attempt) {
+    return ["Le serveur répond sur cette machine, mais aucune tentative de connexion ne lui est parvenue. Le blocage est donc avant lui : pare-feu, box ou hébergeur.",
+      firewall && t("Le pare-feu {name} est actif.", firewall)].filter(Boolean);
+  }
+  const texts = {
+    refused: "Dernière tentative : {player} a atteint le serveur, qui a refusé l'entrée. Contrôlez le mot de passe, la voiture choisie, les places libres et la liste des joueurs bannis.",
+    checksum: "Dernière tentative : {player} n'a pas les mêmes fichiers que le serveur ({detail}). Il doit réinstaller ce contenu.",
+    accepted: "Dernière tentative : {player} a été accepté. Si le jeu a quand même échoué ensuite, vérifiez que le port UDP est ouvert, et pas seulement le TCP.",
+  };
+  return [t(texts[attempt.result], attempt)];
+}
+
+function connectionCard(base) {
+  const result = h("div", { class: "stack" });
+  return card("Connexion des joueurs",
+    h("p", { class: "soft" }, t("À utiliser quand Assetto Corsa affiche « handshake failed ». Essayez de rejoindre le serveur juste avant.")),
+    h("div", { class: "row" }, button("Diagnostiquer", async () => {
+      const data = await api(`${base}/diagnostic`);
+      const list = data.ports.map((port) => `${port.port}/${port.kind === "udp" ? "udp" : "tcp"}`).join(", ");
+      result.replaceChildren(h("ul", { class: "diagnostic" }, explain(data).map((text) => h("li", { class: "notice" }, t(text)))),
+        ...(data.firewall ? [h("p", { class: "soft" }, t("Commandes à lancer en root sur le serveur :")), h("pre", { class: "mono break" }, data.firewall.commands.join("\n"))] : []),
+        h("p", { class: "muted" }, t("Ports à ouvrir chez l'hébergeur ou à rediriger sur la box : {list}. Le panel ne peut pas vérifier lui-même l'accès depuis Internet.", { list })));
+    })), result);
+}
 export async function management(context) {
   const { base, item } = context;
   const [first, system, operations] = await Promise.all([
@@ -147,7 +181,7 @@ export async function management(context) {
   return [
     head("Gestion du serveur", item.path, ...actions.nodes),
     h("div", { class: "columns" }, card("Historique des démarrages et arrêts", history(runs)),
-      h("div", { class: "stack" }, card("Processus", state, process),
+      h("div", { class: "stack" }, card("Processus", state, process), connectionCard(base),
         card("Démarrage automatique", h("p", { class: "soft" },
    t(services[system.service_manager] ?? "Aucun gestionnaire de services détecté sur ce système"))))),
   ];
@@ -185,7 +219,7 @@ export async function logs({ base, onLeave }) {
   const timer = setInterval(() => !document.hidden && load(), 3000);
   onLeave(() => clearInterval(timer));
 
-  const command = h("input", { placeholder: "/help", "aria-label": t("Commande"), maxlength: 500 });
+  const command = h("input", { placeholder: "say Bonjour", "aria-label": t("Commande"), maxlength: 500 });
   const answer = h("pre", { class: "mono break", hidden: true });
   const send = button("Envoyer", async () => {
     const result = await api(`${base}/console`, { method: "POST", body: { command: command.value } });

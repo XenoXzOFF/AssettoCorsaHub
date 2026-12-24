@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.api.deps import PanelDep, RootDep, require_session
+from app.api.deps import PanelDep, RootDep, event_stream, require_session
 from app.services import connection, logs, overview, players
 
 router = APIRouter(
@@ -55,11 +55,24 @@ def restart(installation_id: int, panel: PanelDep) -> dict:
     return {"ok": True}
 
 
+@router.get("/events")
+def events(
+    installation_id: int, _root: RootDep, request: Request, panel: PanelDep
+) -> StreamingResponse:
+    return event_stream(
+        request,
+        lambda: panel.live.server(panel.installations.get(installation_id)),
+        interval=1,
+        only_changes=True,
+    )
+
+
 @router.get("/diagnostic")
 def diagnostic(installation_id: int, root: RootDep, panel: PanelDep) -> dict:
     """Ports et dernière tentative de connexion d'un joueur."""
     running = panel.processes.is_running(installation_id, root) and not panel.settings.simulation
     return connection.diagnose(root, panel.processes.output_path(installation_id), running=running)
+
 
 @router.get("/logs")
 def list_logs(installation_id: int, root: RootDep, panel: PanelDep) -> list[dict]:

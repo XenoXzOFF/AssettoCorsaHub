@@ -96,7 +96,7 @@ def test_github_files_are_valid_yaml():
 
 def test_service_templates():
     agent = plistlib.loads((ROOT / "packaging/launchd/assettoserver-manager.plist").read_bytes())
-    assert agent["ProgramArguments"][1:] == ["-m", "app"]
+    assert agent["ProgramArguments"][1:] == ["-m", "app", "--supervise"]
     unit = (ROOT / "packaging/systemd/assettoserver-manager.service").read_text("utf-8")
     assert "KillMode=process" in unit and "@ROOT@" in unit
     system = (ROOT / "packaging/systemd/assettoserver-manager-system.service").read_text("utf-8")

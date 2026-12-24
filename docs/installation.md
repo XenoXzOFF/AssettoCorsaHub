@@ -53,7 +53,7 @@ Les commandes suivantes se lancent toutes depuis ce dossier.
 
 ## Installation avec le script
 
-C'est la méthode conseillée. Le script effectue les étapes 3 et 5 ci-dessous. Vous pouvez le relancer sans risque : il garde le mot de passe existant.
+C'est la méthode conseillée. Le script effectue les étapes 3 et 5 ci-dessous. Sous Linux, il commence par demander s'il faut installer, mettre à jour ou désinstaller le panel. Vous pouvez le relancer sans risque : il garde le compte existant.
 
 | Système | Installer | Lancer |
 | --- | --- | --- |
@@ -71,7 +71,6 @@ Sur un serveur où vous êtes connecté en root, lancez `bash scripts/install.sh
 | --- | --- |
 | Compte | Compte dédié, `asm` par défaut (recommandé), ou root |
 | Accès | Tunnel SSH (recommandé), ou accès direct par le réseau en HTTP |
-| Mot de passe | Celui du panel, 12 caractères au minimum |
 | Démarrage | Service système, lancé avec la machine |
 
 | | Compte dédié | root |
@@ -83,13 +82,13 @@ Le dossier cloné sert ensuite aux mises à jour : gardez-le.
 
 Avant d'installer le panel, le script vérifie chaque dépendance et installe aussitôt celles qui manquent, avec `apt`, `dnf` ou `pacman` : Python 3.11 ou plus et son module venv, Git, tar, OpenSSL, les certificats HTTPS et la bibliothèque C++. Avec un compte ordinaire, il passe par `sudo` pour ces paquets seulement. AssettoServer contient déjà .NET : il n'y a rien d'autre à installer pour lui.
 
-Pour une installation sans question, sauf le mot de passe :
+Pour une installation sans question :
 
 ```bash
 sudo bash scripts/install.sh --account asm --service --yes
 ```
 
-`--root` choisit root, `--network ADRESSE` ouvre l'accès direct et `--help` liste toutes les options. Avec un compte dédié, le mot de passe se change ainsi :
+`--root` choisit root, `--network ADRESSE` ouvre l'accès direct et `--help` liste toutes les options. Avec un compte dédié, un mot de passe oublié se remplace ainsi :
 
 ```bash
 cd /opt/assettoserver-manager
@@ -120,7 +119,11 @@ Il n'est pas nécessaire d'« activer » l'environnement : les commandes de ce g
 
 Les valeurs par défaut conviennent pour un usage sur la même machine. Sinon, créez un fichier `.env` à partir du modèle du [guide de configuration](configuration.md).
 
-## 5. Créer le mot de passe administrateur
+## 5. Créer le compte administrateur
+
+Au premier lancement, le panel affiche une adresse et un code à usage unique. Ouvrez l'adresse, saisissez le code, puis choisissez votre nom et votre mot de passe. Le code empêche un inconnu de créer le compte à votre place ; il est détruit ensuite.
+
+Pour revoir le code, remplacez `set-password` par `setup-code` dans les commandes suivantes. Telles quelles, elles servent à remplacer un mot de passe oublié :
 
 **Windows**
 
@@ -221,6 +224,10 @@ rm ~/Library/LaunchAgents/assettoserver-manager.plist
 Pour une installation Linux faite en root, `git pull` puis `sudo bash scripts/install.sh` dans le dossier cloné remplacent les étapes 3 et 4. Le compte, les réglages et le mot de passe sont conservés.
 
 ## Désinstaller
+
+Sous Linux et macOS, `bash scripts/uninstall.sh` arrête et retire le panel. Il demande s'il faut garder les serveurs, les sauvegardes et les réglages, et les garde par défaut. `--help` liste les options.
+
+Sous Windows, ou à la main :
 
 1. Arrêtez les serveurs depuis le panel, puis le panel lui-même.
 2. Supprimez le service ou la tâche de démarrage automatique.

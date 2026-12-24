@@ -45,9 +45,7 @@ class ConfigFiles:
         path = self._path(root, name)
         if not path.is_file():
             hint = (
-                " AssettoServer le crée à son premier démarrage."
-                if name == "extra_cfg.yml"
-                else ""
+                " AssettoServer le crée à son premier démarrage." if name == "extra_cfg.yml" else ""
             )
             raise NotFoundError(f"Le fichier cfg/{name} n'existe pas.{hint}")
         text = read_text(path)

@@ -1,6 +1,6 @@
 // Installations, assistant, paramètres et sécurité.
 import { api } from "./api.js";
-import { button, bytes, card, check, confirmAction, facts, field, h, head, modal, select, table, toast } from "./dom.js";
+import { button, bytes, card, check, confirmAction, facts, field, h, head, modal, secret, select, table, toast } from "./dom.js";
 import { t } from "./i18n.js";
 import { watchJob } from "./jobs.js";
 
@@ -147,16 +147,16 @@ export async function settings(context) {
 
 export async function security(context) {
   const system = await api("/system");
-  const password = (autocomplete) => h("input", { type: "password", autocomplete });
-  const [current, next, again] = [password("current-password"), password("new-password"), password("new-password")];
+  const current = secret("Mot de passe actuel", { autocomplete: "current-password" });
+  const next = secret("Nouveau mot de passe", { autocomplete: "new-password" }, "12 caractères au minimum");
+  const again = secret("Confirmation", { autocomplete: "new-password" });
   return [
     head("Sécurité"),
     system.is_admin && h("p", { class: "notice bad" }, t("Le panel tourne avec des privilèges administrateur : utilisez un compte ordinaire")),
-    card("Changer le mot de passe", h("div", { class: "grid" }, field("Mot de passe actuel", current),
-      field("Nouveau mot de passe", next, "12 caractères au minimum"), field("Confirmation", again)),
+    card("Changer le mot de passe", h("div", { class: "grid" }, current.node, next.node, again.node),
     h("div", { class: "row" }, button("Changer le mot de passe", async () => {
-      if (next.value !== again.value) throw new Error(t("Les deux mots de passe sont différents"));
-      await api("/password", { method: "POST", body: { current: current.value, new: next.value } });
+      if (next.input.value !== again.input.value) throw new Error(t("Les deux mots de passe sont différents"));
+      await api("/password", { method: "POST", body: { current: current.input.value, new: next.input.value } });
       toast(t("Mot de passe modifié, reconnectez-vous"));
       await context.signedOut();
     }, "primary"))),

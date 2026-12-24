@@ -29,7 +29,7 @@ L'adresse saisie dans le navigateur n'est pas autorisée. Ajoutez-la, sans port,
 
 ### Mot de passe oublié
 
-Relancez la commande `set-password` du [guide d'installation](installation.md). L'ancien mot de passe et toutes les sessions sont annulés.
+Lancez la commande `set-password` du [guide d'installation](installation.md). L'ancien mot de passe et toutes les sessions sont annulés.
 
 ### Trop de tentatives
 
@@ -82,6 +82,24 @@ L'arrêt propre exige que le serveur partage la console du panel. S'il a été l
 ### Les joueurs ne trouvent pas le serveur
 
 Contrôlez les redirections de port et le pare-feu. Pour apparaître dans le lobby, activez **Publier dans le lobby**. Essayez d'abord une connexion depuis le réseau local.
+
+### `Failed to connect: handshake failed`
+
+Le jeu n'a pas pu terminer sa connexion au serveur. Essayez de rejoindre le serveur, puis ouvrez **Gestion du serveur > Connexion des joueurs > Diagnostiquer**. Le panel lit le journal d'AssettoServer et distingue trois cas :
+
+| Constat | Cause | Solution |
+| --- | --- | --- |
+| Aucune tentative reçue | Le port est fermé avant le serveur | Ouvrir les ports de jeu dans le pare-feu et chez l'hébergeur |
+| Tentative refusée | Mot de passe, voiture, places ou bannissement | Corriger la configuration ou le choix du joueur |
+| Tentative acceptée | Le port UDP est bloqué, ou le contenu diffère | Ouvrir aussi l'UDP, ou réinstaller le contenu |
+
+Sous Linux, cette commande ouvre dans `ufw` ou `firewalld` les ports de tous vos serveurs :
+
+```bash
+sudo bash scripts/open_ports.sh
+```
+
+Le port de jeu (9600 par défaut) doit être ouvert en **TCP et en UDP**, et le port HTTP (8081 par défaut) en TCP. Le pare-feu de votre hébergeur se règle dans son propre espace client.
 
 ### Aucun trafic IA
 

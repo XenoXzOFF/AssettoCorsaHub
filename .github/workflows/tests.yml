@@ -41,7 +41,7 @@ jobs:
             command: bash scripts/install_macos.sh < /dev/null
             python: .venv/bin/python
           - os: windows-latest
-            command: powershell -ExecutionPolicy Bypass -File scripts/install.ps1 -SkipPassword
+            command: powershell -ExecutionPolicy Bypass -File scripts/install.ps1
             python: .venv/Scripts/python.exe
     defaults:
       run:
@@ -76,11 +76,28 @@ jobs:
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8420/
           pid="$(systemctl show --property MainPID --value assettoserver-manager)"
           test "$(ps -o user= -p "$pid" | tr -d ' ')" = "${{ matrix.user }}"
+      - name: Création du compte depuis la page d'installation
+        run: |
+   folder="$(systemctl show --property WorkingDirectory --value assettoserver-manager)"
+   code="$(sudo cat "$folder/data/panel/setup-code.txt")"
+   body="{\"code\":\"$code\",\"name\":\"admin\",\"password\":\"mot-de-passe-de-test\"}"
+   curl --fail-with-body --silent --show-error -H "Content-Type: application/json" -d "$body" http://127.0.0.1:8420/api/setup
+          sudo test ! -e "$folder/data/panel/setup-code.txt"
+      - name: Mise à jour du panel puis retour arrière
+        if: matrix.mode == 'dedicated'
+        run: sudo /opt/assettoserver-manager/.venv/bin/python scripts/dev/try_update.py service
       - name: Relancer le script met à jour sans rien demander
         run: |
           sudo bash scripts/install.sh < /dev/null
           sudo bash scripts/start.sh
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8420/
+      - name: Désinstallation complète
+        run: |
+          sudo bash scripts/uninstall.sh --delete-data --delete-account --yes
+   test ! -e /etc/systemd/system/assettoserver-manager.service
+   test ! -e /opt/assettoserver-manager
+   ! systemctl is-active --quiet assettoserver-manager
+   ! id asm 2>/dev/null
       - name: Journal du service
         if: failure()
         run: sudo journalctl -u assettoserver-manager -n 50 --no-pager

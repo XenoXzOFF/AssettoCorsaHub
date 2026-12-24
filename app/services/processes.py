@@ -73,8 +73,7 @@ class ProcessManager:
     def _remember(self, installation_id: int, process: psutil.Process) -> None:
         self._processes[installation_id] = process
         self._db.execute(
-            "INSERT OR REPLACE INTO processes (installation_id, pid, create_time) "
-            "VALUES (?, ?, ?)",
+            "INSERT OR REPLACE INTO processes (installation_id, pid, create_time) VALUES (?, ?, ?)",
             installation_id,
             process.pid,
             process.create_time(),
@@ -187,9 +186,7 @@ class ProcessManager:
             self._processes.pop(installation_id, None)
             detail = "code de sortie inconnu" if code is None else f"code de sortie {code}"
             action = "server_crash" if unexpected else "server_stop"
-            self._db.log_operation(
-                installation_id, action, "error" if unexpected else "ok", detail
-            )
+            self._db.log_operation(installation_id, action, "error" if unexpected else "ok", detail)
 
     def stop(self, installation_id: int, path: Path, timeout: float = 20) -> bool:
         """Arrête le serveur ; renvoie False s'il a fallu forcer l'arrêt."""

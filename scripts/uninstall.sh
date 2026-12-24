@@ -116,7 +116,7 @@ remove_program() {
 
 remove_account() {
   local answer=""
-  [ -n "$ACCOUNT" ] && [ "$ACCOUNT" != "root" ] && [ "$DATA" = "delete" ] || return 0
+  if [ -z "$ACCOUNT" ] || [ "$ACCOUNT" = "root" ] || [ "$DATA" != "delete" ]; then return 0; fi
   id "$ACCOUNT" >/dev/null 2>&1 || return 0
   if [ "$DELETE_ACCOUNT" -eq 0 ] && [ "$YES" -eq 0 ] && [ -t 0 ]; then
     read -r -p "Supprimer aussi le compte $ACCOUNT et son dossier personnel ? [o/N] " answer
@@ -159,8 +159,9 @@ main() {
     ACCOUNT="$(stat -c %U "$DEDICATED_DIR/data")"
   fi
   # Dernière sécurité avant toute suppression.
-  [ -f "$PANEL_DIR/app/__main__.py" ] && [ -f "$PANEL_DIR/VERSION" ] ||
+  if [ ! -f "$PANEL_DIR/app/__main__.py" ] || [ ! -f "$PANEL_DIR/VERSION" ]; then
     die "aucun panel dans $PANEL_DIR."
+  fi
   echo "Panel trouvé dans $PANEL_DIR"
   choose_data
 

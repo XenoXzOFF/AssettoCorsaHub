@@ -1,12 +1,13 @@
 // Point d'entrée : session, navigation et choix de l'installation.
 import { api, extraPages, setCsrf } from "./api.js";
-import { button, field, h, icon, select, toast } from "./dom.js";
+import { button, field, h, icon, secret, select, toast } from "./dom.js";
 import { t } from "./i18n.js";
 import { moveNavMark } from "./motion.js";
 import * as files from "./pages-files.js";
 import * as config from "./pages-config.js";
 import * as server from "./pages-server.js";
 import * as system from "./pages-system.js";
+import { setupForm } from "./setup.js";
 
 const PAGES = [
   ["dashboard", "Dashboard", "gauge", server.dashboard, true],
@@ -40,19 +41,20 @@ function showLogin(session) {
   leave();
   renderId += 1;
   document.querySelectorAll("dialog").forEach((dialog) => dialog.close());
-  const password = h("input", { type: "password", autocomplete: "current-password", required: true });
+  const brand = h("div", { class: "brand" }, h("img", { src: new URL("../img/favicon.svg", import.meta.url).href, alt: "" }), "AssettoServer Manager");
+  if (!session.configured) {
+    root.replaceChildren(h("main", { class: "login" }, setupForm(brand, boot), legal()));
+    return;
+  }
+  const name = h("input", { autocomplete: "username", required: true });
+  const { input: password, node: passwordField } = secret("Mot de passe administrateur", { autocomplete: "current-password", required: true });
   const submit = h("button", { class: "btn primary" }, t("Se connecter"));
-  const form = h("form", { class: "card stack" },
-    h("div", { class: "brand" }, h("img", { src: new URL("../img/favicon.svg", import.meta.url).href, alt: "" }), "AssettoServer Manager"),
-    session.configured
-      ? field("Mot de passe administrateur", password)
-      : h("p", { class: "notice" }, t("Créez d'abord le compte avec la commande « python -m app set-password ».")),
-    session.configured && submit);
+  const form = h("form", { class: "card stack" }, brand, session.named && field("Nom", name), passwordField, submit);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     submit.disabled = true;
     try {
-      await api("/login", { method: "POST", body: { password: password.value } });
+      await api("/login", { method: "POST", body: { name: name.value, password: password.value } });
       await boot();
     } catch (error) {
       toast(error.message, true);
@@ -62,7 +64,7 @@ function showLogin(session) {
     }
   });
   root.replaceChildren(h("main", { class: "login" }, form, legal()));
-  password.focus();
+  (session.named ? name : password).focus();
 }
 
 async function refresh() {

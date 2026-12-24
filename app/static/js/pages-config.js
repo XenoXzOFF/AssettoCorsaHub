@@ -1,6 +1,6 @@
 // Éditeurs de configuration et trafic IA.
 import { api } from "./api.js";
-import { button, card, check, confirmAction, field, h, head, modal, select, table, tabs, toast } from "./dom.js";
+import { button, card, check, confirmAction, field, h, head, modal, secret, select, table, tabs, toast } from "./dom.js";
 import { t } from "./i18n.js";
 
 const saved = (result) => toast(t(result.restart_required
@@ -58,8 +58,11 @@ function formView(url, groups, revision) {
       const box = check(item.label, on, (event) => change(event.target.checked));
       return h("div", { class: "field" }, box.node, item.help && h("small", {}, item.help));
     }
+    if (item.type === "password") {
+      return secret(item.label, { value: item.value ?? "", oninput: (event) => change(event.target.value) }, item.help).node;
+    }
     return field(item.label, h("input", {
-      type: item.type === "password" ? "password" : "text", inputmode: item.type === "number" && "decimal",
+      type: "text", inputmode: item.type === "number" && "decimal",
       autocomplete: "off", value: item.value ?? "", oninput: (event) => change(event.target.value),
     }), item.help);
   };

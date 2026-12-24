@@ -26,6 +26,6 @@ jobs:
       - name: Syntaxe JavaScript
         run: python scripts/dev/check_js.py
       - name: Syntaxe des scripts shell
-        run: shellcheck -x scripts/install.sh scripts/install_macos.sh scripts/start.sh
+        run: shellcheck -x scripts/*.sh
       - name: Vitrine, documentation et démo
         run: python scripts/build_site.py dist/site

@@ -16,8 +16,9 @@ from app import __version__
 from app.core.config import Settings
 from app.core.database import Database
 from app.core.errors import ConflictError, PanelError, UnsupportedPlatformError
+from app.core.files import atomic_write, read_text
 from app.core.paths import validate_install_dir
-from app.services import overview, players, rcon
+from app.services import connection, overview, players, rcon
 from app.services.auth import AuthService
 from app.services.backups import BackupManager
 from app.services.config_files import ConfigFiles
@@ -133,9 +134,36 @@ class Panel:
         def work(progress: Callable[[Progress], None]) -> dict:
             release = self.catalog.by_tag(tag) if tag else self.catalog.latest_stable()
             result = self.installer.run(path, release, on_progress=progress)
+            self._assign_ports(path)
             return {**asdict(result), "installation": self.installations.add(name, path)}
 
         return self.jobs.start(path, "install", work, name)
+
+    def _assign_ports(self, path: Path) -> None:
+        """Donne au nouveau serveur des ports qu'aucun autre n'utilise."""
+        others = [connection.read_ports(Path(i["path"])) for i in self.installations.list()]
+        used = {port for ports in others for port in ports.values()}
+        game = next(p for p in range(9600, 65535) if p not in used and _is_free(p))
+        http = next(p for p in range(8081, 65535) if p not in used | {game} and _is_free(p))
+        config = path / "cfg" / "server_cfg.ini"
+        document = IniDocument(read_text(config))
+        for key, port in (("UDP_PORT", game), ("TCP_PORT", game), ("HTTP_PORT", http)):
+            document.set("SERVER", key, str(port))
+        atomic_write(config, str(document))
+
+    def _refuse_port_conflict(self, installation_id: int, path: Path) -> None:
+        """Deux serveurs actifs ne peuvent pas partager un port."""
+        mine = connection.read_ports(path)
+        for other in self.installations.list():
+            root = Path(other["path"])
+            if other["id"] == installation_id or not self.processes.is_running(other["id"], root):
+                continue
+            theirs = connection.read_ports(root)
+            shared = {mine["tcp"], mine["http"]} & {theirs["tcp"], theirs["http"]}
+            shared |= {mine["udp"]} & {theirs["udp"]}
+            if shared:
+                ports = ", ".join(map(str, sorted(shared)))
+                raise ConflictError(f"Port déjà utilisé par « {other['name']} » : {ports}.")
 
     def change_version(self, installation_id: int, mode: InstallMode, tag: str | None) -> str:
         """Met à jour, répare ou réinstalle, après une sauvegarde obligatoire."""
@@ -183,6 +211,7 @@ class Panel:
     def start_server(self, installation_id: int) -> None:
         path = self.installations.path(installation_id)
         with self.jobs.reserve(path):
+            self._refuse_port_conflict(installation_id, path)
             self.processes.start(installation_id, path)
         self.live.refresh()
 
@@ -198,6 +227,7 @@ class Panel:
         with self.jobs.reserve(path):
             if self.processes.is_running(installation_id, path):
                 self.processes.stop(installation_id, path)
+            self._refuse_port_conflict(installation_id, path)
             self.processes.start(installation_id, path)
         self.live.refresh()
 

@@ -198,9 +198,7 @@ def service(tmp_path, installed, mode, data=b"x", **options):
     folder = tmp_path / "donnees"
     AuthService(Database(folder / "panel.db")).set_password("mot-de-passe-de-test")
     catalog = LocalCatalog(github(data))
-    updates = UpdateService(
-        "0.1.0", folder, mode, catalog=catalog, updater=installed, **options
-    )
+    updates = UpdateService("0.1.0", folder, mode, catalog=catalog, updater=installed, **options)
     updates.check()
     return updates
 

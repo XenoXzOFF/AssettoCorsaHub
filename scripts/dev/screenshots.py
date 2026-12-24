@@ -111,9 +111,11 @@ def main(argv: list[str]) -> int:
             # Avant ce point, un refus de connexion serait normal.
             page.on(
                 "console",
-                lambda message: message.type == "error"
-                and "422" not in message.text
-                and problems.append(f"console : {message.text}"),
+                lambda message: (
+                    message.type == "error"
+                    and "422" not in message.text
+                    and problems.append(f"console : {message.text}")
+                ),
             )
             exercise(page)
             page.wait_for_timeout(4500)

@@ -89,7 +89,9 @@ else
   [ -z "$HTTPS" ] || die "--https demande un nom de domaine."
   PORT="${PORT:-8080}"
 fi
-[[ "$PORT" =~ ^[0-9]{1,5}$ ]] && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || die "port invalide : $PORT"
+if ! [[ "$PORT" =~ ^[0-9]{1,5}$ ]] || [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ]; then
+  die "port invalide : $PORT"
+fi
 if [ -n "$DOMAIN" ] && [ "$PORT" = "80" ] && [ -z "$HTTPS" ] && interactive; then
   if confirm "Activer HTTPS avec un certificat gratuit Let's Encrypt ?"; then HTTPS=1; fi
 fi

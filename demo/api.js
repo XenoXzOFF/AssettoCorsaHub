@@ -162,6 +162,9 @@ function installationRoute(item, method, path, query, body) {
   const write = method !== "GET";
   switch (section) {
     case "status": return status(item.id);
+    case "diagnostic": return { running: running.has(item.id), firewall: null,
+      ports: [["tcp", 9600], ["udp", 9600], ["http", 8081]].map(([kind, port]) => ({ kind, port, answers: running.has(item.id) })),
+      attempt: { player: "Pilote fictif", result: "accepted", detail: "" } };
     case "start": running.set(item.id, Date.now()); log("server_start", "PID 4242"); return { ok: true };
     case "stop": running.delete(item.id); log("server_stop", "code de sortie 0"); return { ok: true, graceful: true };
     case "restart": running.set(item.id, Date.now()); log("server_start", "PID 4242"); return { ok: true };
@@ -275,7 +278,7 @@ function route(method, url, body) {
   }
   if (path.startsWith("/jobs/")) return jobState(path.split("/")[2]);
   switch (`${method} ${path}`) {
-    case "GET /session": return { authenticated: signedIn, configured: true, simulation: true, demo: true, csrf: "demo", version: "démo" };
+    case "GET /session": return { authenticated: signedIn, configured: true, named: false, simulation: true, demo: true, csrf: "demo", version: "démo" };
     case "POST /login": signedIn = true; return { csrf: "demo" };
     case "POST /logout": signedIn = false; return { ok: true };
     case "POST /password": return fail("Le mot de passe ne se change pas dans la démo.");

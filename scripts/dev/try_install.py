@@ -30,9 +30,7 @@ def main(argv: list[str]) -> int:
 
     try:
         release = ReleaseCatalog().latest_stable()
-        result = Installer(detect_system()).run(
-            Path(argv[0]).resolve(), release, on_progress=show
-        )
+        result = Installer(detect_system()).run(Path(argv[0]).resolve(), release, on_progress=show)
     except PanelError as exc:
         print(f"Échec ({exc.code}) : {exc.message}")
         return 1

@@ -333,8 +333,7 @@ class Installer:
             files = [
                 f
                 for f in files
-                if not (path / f).is_file()
-                or not filecmp.cmp(staging / f, path / f, shallow=False)
+                if not (path / f).is_file() or not filecmp.cmp(staging / f, path / f, shallow=False)
             ]
         previous = read_marker(path).get("files", [])
         obsolete = [

@@ -1,11 +1,13 @@
 """API complète en mode simulation : authentification, serveur, fichiers."""
 
 import io
+import re
 import socket
 import struct
 import threading
 import time
 import zipfile
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,6 +15,7 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings, load_settings
 from app.main import create_app
 from app.services import rcon
+from app.services.connection import read_ports
 from app.services.logs import read_log
 
 PASSWORD = "mot-de-passe-de-test"
@@ -39,7 +42,8 @@ def base_url(admin) -> str:
 
 
 def test_every_api_route_requires_a_session(client):
-    public = {"/api/session", "/api/login"}
+    public = {"/api/session", "/api/login", "/api/health"}
+    public |= {"/api/setup", "/api/setup/check"}
     checked = 0
     for path in client.app.openapi()["paths"]:
         if path in public:
@@ -224,3 +228,70 @@ def test_rcon_protocol():
         assert rcon.execute(port, "secret", "/help") == "bonjour"
         with pytest.raises(rcon.RconError, match="refusé"):
             rcon.execute(port, "faux", "/help")
+
+
+def test_first_launch_creates_the_only_account(tmp_path):
+    app = create_app(Settings(data_dir=tmp_path / "data", simulation=True))
+    panel = app.state.panel
+    with TestClient(app, base_url="http://localhost") as client:
+        assert client.get("/api/session").json()["configured"] is False
+        body = {"code": "AAAA-BBBB-CCCC", "name": "Alice", "password": PASSWORD}
+        assert client.post("/api/setup", json=body).status_code == 401
+        body["code"] = panel.setup.code().lower().replace("-", " ")
+        assert client.post("/api/setup/check", json={"code": body["code"]}).json()["os_label"]
+        assert client.post("/api/setup", json={**body, "password": "court"}).status_code == 400
+        assert panel.auth.name() is None
+        assert client.post("/api/setup", json=body).status_code == 200
+        assert client.get("/api/session").json()["authenticated"] is True
+        assert client.post("/api/setup", json=body).status_code == 409
+        assert client.post("/api/setup/check", json={"code": body["code"]}).status_code == 409
+        wrong = {"name": "Bob", "password": PASSWORD}
+        assert client.post("/api/login", json=wrong).status_code == 401
+        assert client.post("/api/login", json={**wrong, "name": "alice"}).status_code == 200
+
+
+def test_setup_code_attempts_are_limited(tmp_path):
+    app = create_app(Settings(data_dir=tmp_path / "data", simulation=True))
+    with TestClient(app, base_url="http://localhost") as client:
+        codes = [client.post("/api/setup/check", json={"code": "x"}).status_code for _ in range(6)]
+    assert codes == [401] * 5 + [429]
+
+
+def test_new_servers_get_their_own_ports(admin, tmp_path):
+    panel = admin.app.state.panel
+    ids = []
+    for name in ("un", "deux"):
+        body = {"name": name, "path": str(tmp_path / name)}
+        job = admin.post("/api/installations/install", json=body).json()["job"]
+        ids.append(wait_job(admin, job)["result"]["installation"]["id"])
+    first, second = (read_ports(panel.installations.path(i)) for i in ids)
+    assert not set(first.values()) & set(second.values())
+    # Un conflit créé à la main est refusé au démarrage, avec le nom du serveur.
+    config = panel.installations.path(ids[1]) / "cfg" / "server_cfg.ini"
+    source = panel.installations.path(ids[0]) / "cfg" / "server_cfg.ini"
+    config.write_text(source.read_text("utf-8"), encoding="utf-8")
+    try:
+        assert admin.post(f"/api/installations/{ids[0]}/start").status_code == 200
+        refused = admin.post(f"/api/installations/{ids[1]}/start")
+        assert refused.status_code == 409 and "« un »" in refused.json()["error"]["message"]
+    finally:
+        admin.post(f"/api/installations/{ids[0]}/stop")
+
+
+def test_interface_only_calls_existing_routes(admin):
+    """Une route retirée du serveur mais encore appelée casserait une page."""
+    routes = [re.sub(r"\{\w+\}", "X", path) for path in admin.app.openapi()["paths"]]
+    folder = Path(__file__).resolve().parents[1] / "app" / "static" / "js"
+    checked = 0
+    for script in folder.glob("*.js"):
+        text = script.read_text("utf-8")
+        for call in re.findall(r"(?:api|stream|downloadUrl)\([`\"]([^`\"]+)[`\"]", text):
+            path = call.split("?")[0].replace("${base}", "/installations/X").replace("${url}", "")
+            path = "/api" + re.sub(r"\$\{(?:[^{}]|\{[^}]*\})*\}", "X", path)
+            pattern = re.compile(re.escape(path).replace("X", "[^/]+"))
+            known = any(
+                pattern.fullmatch(r) or re.fullmatch(r.replace("X", "[^/]+"), path) for r in routes
+            )
+            assert known, f"{script.name} : {path}"
+            checked += 1
+    assert checked > 30

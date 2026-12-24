@@ -128,6 +128,17 @@ input[type=file] { padding: 6px; }
 .row > input, .row > select { width: auto; flex: 0 1 200px; }
 .field { display: grid; gap: 4px; align-content: start; }
 .field small { color: var(--muted); font-size: 12px; line-height: 16px; }
+.secret { position: relative; }
+.secret input { padding-right: 44px; }
+.reveal {
+  position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 40px; height: 100%;
+  border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer;
+}
+.reveal:hover { color: var(--text); }
+.reveal[aria-pressed=true] { color: var(--accent); }
+.steps { display: flex; gap: 16px; padding: 0; margin: 0; list-style: none; color: var(--muted); font-size: 12px; }
+.steps [aria-current] { color: var(--accent); }
+.diagnostic { display: grid; gap: 12px; padding: 0; margin: 0; list-style: none; }
 .check { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 16px 24px; }
 .tabs { position: relative; display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }

@@ -6,7 +6,7 @@ Adresse de base par défaut : `http://127.0.0.1:8420`. Les échanges se font en 
 
 ## Authentification
 
-1. `POST /api/login` renvoie un cookie de session et un jeton `csrf`.
+1. `POST /api/login`, avec `name` et `password`, renvoie un cookie de session et un jeton `csrf`.
 2. Envoyez le cookie à chaque requête.
 3. Pour toute écriture, ajoutez l'en-tête `X-CSRF-Token`.
 
@@ -14,7 +14,7 @@ Exemple sous Linux ou macOS :
 
 ```bash
 curl -c cookies.txt -H "Content-Type: application/json" \
-  -d '{"password":"VOTRE_MOT_DE_PASSE"}' http://127.0.0.1:8420/api/login
+  -d '{"name":"VOTRE_NOM","password":"VOTRE_MOT_DE_PASSE"}' http://127.0.0.1:8420/api/login
 
 curl -b cookies.txt http://127.0.0.1:8420/api/installations
 
@@ -47,9 +47,25 @@ Supprimez `cookies.txt` après usage : il donne accès au panel.
 | Route | Rôle |
 | --- | --- |
 | `GET /api/session` | État de la connexion, accessible sans session |
-| `POST /api/login` | Connexion : `password` |
+| `GET /api/health` | Version du panel, accessible sans session |
+| `POST /api/setup/check` | Premier lancement : contrôle `code` et décrit la machine |
+| `POST /api/setup` | Premier lancement : crée le compte avec `code`, `name`, `password` |
+| `POST /api/login` | Connexion : `name` (si un nom est défini), `password` |
+| `POST /api/name` | Change le nom d'administrateur : `name` |
 | `POST /api/logout` | Déconnexion |
 | `POST /api/password` | Changement : `current`, `new` |
+
+Les deux routes de premier lancement répondent 409 dès que le compte existe. Le code est affiché par l'installateur et par `python -m app setup-code`.
+
+## Panel
+
+| Route | Rôle |
+| --- | --- |
+| `GET /api/live` | État de tous les serveurs, mise à jour et tâches, à chaque changement (SSE) ; paramètre `installation_id` facultatif |
+| `GET /api/updates` | Versions du panel, progression et sauvegardes |
+| `POST /api/updates/check` | Cherche une nouvelle version |
+| `POST /api/updates/start` | Installe la version `version`, plus récente ou plus ancienne |
+| `PUT /api/downloads` | Hébergement du contenu : `enabled`, `port`, `address` |
 
 ## Système et installations
 
@@ -77,7 +93,8 @@ Une installation ou un changement de version renvoie `{"job": "..."}`. L'état d
 | Route | Rôle |
 | --- | --- |
 | `GET /api/installations/{id}/status` | État et informations |
-| `GET /api/installations/{id}/events` | Même contenu, toutes les 2 secondes (SSE) |
+| `GET /api/installations/{id}/events` | Même contenu, à chaque changement (SSE) |
+| `GET /api/installations/{id}/diagnostic` | Ports, pare-feu et dernière tentative de connexion |
 | `POST /api/installations/{id}/start` | Démarrer |
 | `POST /api/installations/{id}/stop` | Arrêter |
 | `POST /api/installations/{id}/restart` | Redémarrer |
@@ -86,6 +103,11 @@ Une installation ou un changement de version renvoie `{"job": "..."}`. L'état d
 | `GET /api/installations/{id}/logs/{name}/download` | Téléchargement |
 | `GET /api/installations/{id}/console` | Disponibilité de RCON |
 | `POST /api/installations/{id}/console` | Envoi : `command` |
+| `POST /api/installations/{id}/console/enable` | Active RCON sur un port libre |
+| `GET /api/installations/{id}/players` | Joueurs connectés |
+| `POST /api/installations/{id}/players/{action}` | `kick` ou `ban` : `slot`, `name`, `reason` |
+| `GET /api/installations/{id}/lists/{name}` | Liste `admins`, `whitelist` ou `blacklist` |
+| `PUT /api/installations/{id}/lists/{name}` | Remplace la liste : `ids`, en SteamID64 |
 
 ## Configurations
 
@@ -128,6 +150,8 @@ Les actions sont `add`, `update`, `remove`, `enable` et `disable`.
 | `GET /api/installations/{id}/browse` | Fichiers d'un dossier : paramètre `path` |
 | `PUT /api/installations/{id}/content/{kind}` | Import : ZIP brut dans le corps, paramètre `overwrite` |
 | `POST /api/installations/{id}/content/{kind}/{name}/delete` | Suppression : `{"confirm": true}` |
+| `GET /api/installations/{id}/downloads` | Contenu utilisé et liens « Install missing content » |
+| `POST /api/installations/{id}/downloads` | Publie les liens : `items` |
 
 ## Sauvegardes
 

@@ -126,9 +126,11 @@ def main(argv: list[str]) -> int:
         )
         page.on(
             "request",
-            lambda r: r.url.startswith("http")
-            and not r.url.startswith(base)
-            and problems.append(f"requête externe : {r.url}"),
+            lambda r: (
+                r.url.startswith("http")
+                and not r.url.startswith(base)
+                and problems.append(f"requête externe : {r.url}")
+            ),
         )
         page.on(
             "response",

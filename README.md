@@ -102,7 +102,7 @@ cd AssettoCorsaHub
 bash scripts/install.sh
 ```
 
-Lancé en root (ou avec `sudo`), le script demande s'il faut créer un **compte dédié** (recommandé) ou utiliser **root**. Il vérifie toutes les dépendances, installe celles qui manquent, règle l'accès au panel et propose le démarrage automatique. Lancé avec un compte ordinaire, il installe le panel dans ce compte ; démarrez-le ensuite avec `bash scripts/start.sh`.
+Le script propose d'**installer**, de **mettre à jour** ou de **désinstaller** le panel. Lancé en root (ou avec `sudo`), il demande s'il faut créer un **compte dédié** (recommandé) ou utiliser **root**. Il vérifie toutes les dépendances, installe celles qui manquent, règle l'accès au panel et propose le démarrage automatique. Lancé avec un compte ordinaire, il installe le panel dans ce compte ; démarrez-le ensuite avec `bash scripts/start.sh`.
 
 Sur un serveur distant, le script affiche la commande du tunnel SSH à ouvrir depuis votre ordinateur.
 
@@ -115,7 +115,7 @@ bash scripts/install_macos.sh
 bash scripts/start.sh
 ```
 
-Le script crée un environnement Python isolé, installe les dépendances et demande le mot de passe administrateur. Ouvrez ensuite **<http://127.0.0.1:8420>** et connectez-vous avec le mot de passe choisi (12 caractères au minimum). Pour arrêter le panel, appuyez sur `Ctrl+C`.
+Le script crée un environnement Python isolé, installe les dépendances puis affiche une adresse et un **code d'installation**. Ouvrez cette adresse, saisissez le code et choisissez votre nom et votre mot de passe (12 caractères au minimum). Pour arrêter le panel, appuyez sur `Ctrl+C`.
 
 L'installation de Python, le démarrage automatique et la désinstallation sont détaillés dans le [guide d'installation](docs/installation.md).
 
@@ -158,6 +158,7 @@ Les réglages du panel se font par variables d'environnement ou dans un fichier 
 | `ASM_DATA_DIR` | `data/panel` | Base, sauvegardes et logs du panel |
 | `ASM_MAX_UPLOAD_MB` | `2048` | Taille maximale d'une archive importée |
 | `ASM_SIMULATION` | `0` | Active le mode simulation |
+| `ASM_UPDATER` | vide | Défini par les scripts de lancement (`service` ou `supervisor`) ; ne pas le modifier |
 
 Détails et accès distant : [configuration du panel](docs/configuration.md).
 

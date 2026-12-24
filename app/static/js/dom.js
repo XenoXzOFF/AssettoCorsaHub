@@ -16,6 +16,7 @@ const ICONS = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6z"/>',
   book: '<path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
 };
 
@@ -72,6 +73,22 @@ export function field(label, input, help) {
   return h("label", { class: "field" }, h("span", {}, t(label)), input, help && h("small", {}, t(help)));
 }
 
+let secretId = 0;
+
+// Champ de mot de passe, masqué par défaut, avec un bouton pour l'afficher.
+export function secret(label, props = {}, help) {
+  const id = `secret-${++secretId}`;
+  const input = h("input", { type: "password", autocomplete: "off", ...props, id });
+  const toggle = h("button", { type: "button", class: "reveal", "aria-label": t("Afficher le mot de passe"), "aria-pressed": "false" }, icon("eye"));
+  toggle.addEventListener("click", () => {
+    const shown = input.type === "password";
+    input.type = shown ? "text" : "password";
+    toggle.setAttribute("aria-pressed", String(shown));
+    toggle.setAttribute("aria-label", t(shown ? "Masquer le mot de passe" : "Afficher le mot de passe"));
+  });
+  return { input, node: h("div", { class: "field" }, h("label", { for: id }, t(label)),
+    h("div", { class: "secret" }, input, toggle), help && h("small", {}, t(help))) };
+}
 export function check(label, checked = false, onchange) {
   const input = h("input", { type: "checkbox", checked, onchange });
   return { input, node: h("label", { class: "check" }, input, h("span", {}, t(label))) };

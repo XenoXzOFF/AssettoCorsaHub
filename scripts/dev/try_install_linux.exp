@@ -4,7 +4,6 @@
 # À réserver à une machine jetable : crée un compte et un service système.
 set timeout 300
 set mode [lindex $argv 0]
-set password "mot-de-passe-de-test"
 
 proc answer {question reply} {
     expect {
@@ -15,6 +14,8 @@ proc answer {question reply} {
 }
 
 spawn bash scripts/install.sh
+# Premier choix du menu : installer.
+answer "Votre choix" "1"
 if {$mode eq "dedicated"} {
     answer "Votre choix" "1"
     answer "Nom du compte" ""
@@ -27,11 +28,6 @@ expect {
     eof { puts "Arrêt avant la question d'accès"; exit 1 }
 }
 answer "Votre choix" "1"
-# Une première saisie trop courte doit être refusée, puis redemandée.
-answer "Nouveau mot de passe" "court"
-answer "Confirmez" "court"
-answer "Nouveau mot de passe" $password
-answer "Confirmez" $password
 answer "chaque d" "o"
 expect {
     "Service actif" {}
