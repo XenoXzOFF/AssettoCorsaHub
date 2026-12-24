@@ -1,0 +1,47 @@
+name: Signaler un bug
+description: Quelque chose ne fonctionne pas comme prévu
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Consultez d'abord le guide de dépannage. Retirez les mots de passe et adresses IP des logs.
+  - type: input
+    id: panel
+    attributes:
+      label: Version du panel
+      description: Affichée en bas du menu
+    validations:
+      required: true
+  - type: input
+    id: assettoserver
+    attributes:
+      label: Version d'AssettoServer
+  - type: dropdown
+    id: system
+    attributes:
+      label: Système
+      options: [Windows 11, Windows 10, Debian ou Ubuntu, Fedora, Arch Linux, Autre Linux, macOS]
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Version de Python et architecture
+      placeholder: 3.12, x64
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Résultat attendu et résultat obtenu
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs utiles
+      render: text

@@ -1,0 +1,34 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+ with:
+   python-version: "3.12"
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest
+      - name: Notes de version
+        run: python scripts/dev/release_notes.py "$TAG" > notes.md
+      - name: Archives et sommes de contrôle
+        run: |
+   mkdir -p dist
+          name="assettoserver-manager-${TAG#v}"
+          git archive --format=zip --prefix="$name/" -o "dist/$name.zip" HEAD
+          git archive --format=tar.gz --prefix="$name/" -o "dist/$name.tar.gz" HEAD
+   cd dist
+   sha256sum "$name.zip" "$name.tar.gz" > SHA256SUMS
+      - name: Publication
+ run: gh release create "$TAG" dist/* --title "AssettoServer Manager $TAG" --notes-file notes.md

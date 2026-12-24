@@ -15,14 +15,18 @@ from app.main import create_app
 from app.services.auth import AuthService
 
 
-def set_password() -> int:
+def set_password(if_missing: bool = False) -> int:
     """Crée ou remplace le mot de passe administrateur."""
+    auth = AuthService(Database(load_settings().data_dir / "panel.db"))
+    if if_missing and auth.is_configured():
+        print("Le mot de passe est déjà configuré.")
+        return 0
     password = getpass.getpass("Nouveau mot de passe (12 caractères minimum) : ")
     if password != getpass.getpass("Confirmez le mot de passe : "):
         print("Les deux saisies sont différentes.")
         return 1
     try:
-        AuthService(Database(load_settings().data_dir / "panel.db")).set_password(password)
+        auth.set_password(password)
     except PanelError as exc:
         print(exc.message)
         return 1
@@ -53,7 +57,13 @@ def run() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m app", description=__doc__)
     parser.add_argument("command", nargs="?", default="run", choices=("run", "set-password"))
-    return set_password() if parser.parse_args().command == "set-password" else run()
+    parser.add_argument(
+ "--if-missing", action="store_true", help="ne rien changer si un mot de passe existe"
+    )
+    arguments = parser.parse_args()
+    if arguments.command == "set-password":
+        return set_password(arguments.if_missing)
+    return run()
 
 
 if __name__ == "__main__":

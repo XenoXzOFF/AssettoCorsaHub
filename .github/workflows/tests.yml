@@ -1,0 +1,56 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+ os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+ with:
+          python-version: ${{ matrix.python }}
+   cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest
+
+  install-scripts:
+    name: Script d'installation / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+   - os: ubuntu-latest
+     command: bash scripts/install.sh < /dev/null
+     python: .venv/bin/python
+   - os: macos-latest
+     command: bash scripts/install_macos.sh < /dev/null
+     python: .venv/bin/python
+   - os: windows-latest
+     command: powershell -ExecutionPolicy Bypass -File scripts/install.ps1 -SkipPassword
+     python: .venv/Scripts/python.exe
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+ with:
+          python-version: "3.12"
+      - run: ${{ matrix.command }}
+      - name: Le panel installé se charge
+        run: ${{ matrix.python }} -m app --help

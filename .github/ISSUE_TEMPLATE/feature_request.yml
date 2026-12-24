@@ -1,0 +1,19 @@
+name: Proposer une amélioration
+description: Une nouvelle fonction ou un changement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Besoin
+      description: Quel problème rencontrez-vous ?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solution envisagée
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Solutions de contournement déjà essayées
