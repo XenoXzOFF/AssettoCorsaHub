@@ -50,15 +50,11 @@ Ces trois chemins absolus sont **obligatoires**. Le script ne les devine pas : i
 
 Ils peuvent se trouver sur un autre disque et contenir des espaces. Ils sont transmis au panel sous forme de variables d'environnement portant les mêmes noms.
 
-Le script ne modifie jamais ces dossiers, ni leurs permissions. Par défaut, le panel y accède en lecture seule. Pour qu'il puisse modifier la configuration :
+La saisie accepte `~`, la complétion avec Tab et le chemin de l'exécutable à la place de son dossier.
 
-1. acceptez l'écriture quand le script le demande, ou définissez `AC_SERVER_ACCESS=rw` ;
-2. donnez à `acpanel` l'accès au dossier `cfg`, par exemple :
+Le script ne modifie jamais le contenu de ces dossiers. Par défaut, le panel y accède en lecture seule : pour qu'il puisse modifier la configuration, acceptez l'écriture quand le script le demande, ou définissez `AC_SERVER_ACCESS=rw`.
 
-```bash
-sudo apt install acl
-sudo setfacl -R -m u:acpanel:rwX /chemin/exact/assettoserver/cfg
-```
+Si l'utilisateur `acpanel` n'a pas les droits nécessaires, par exemple quand le serveur est dans `/root`, le script affiche les commandes `setfacl` à exécuter. Il ne les lance qu'après votre accord au clavier, jamais avec `--yes`. Dans `/root`, elles permettent seulement de traverser le dossier, pas d'en lister le contenu.
 
 Seul `cfg` devient modifiable : le dossier du serveur et `content` restent en lecture seule. Redémarrez le serveur de jeu pour appliquer un changement.
 

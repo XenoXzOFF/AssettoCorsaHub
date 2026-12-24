@@ -99,4 +99,49 @@ if getent passwd acpanel; then exit 1; fi
 title "Serveur de jeu intact"
 # Le groupe supprimé apparaît sous forme numérique : on compare les contenus.
 [[ "$(snapshot | grep -E '^[0-9a-f]{64} ')" == "$(grep -E '^[0-9a-f]{64} ' <<<"$before")" ]]
+
+title "Serveur dans /root : refusé sans accord, puis installation au clavier"
+unset AC_SERVER_DIR AC_SERVER_CFG_DIR AC_SERVER_CONTENT_DIR AC_SERVER_ACCESS
+root_game=/root/assettoserver
+cp -R "$game" "$root_game"
+chmod 700 /root
+expect 3 env AC_SERVER_DIR="$root_game" AC_SERVER_CFG_DIR="$root_game/cfg" AC_SERVER_CONTENT_DIR="$root_game/content" bash setup.sh install --yes
+apt-get install -y expect >/dev/null
+SUDO_USER=root expect <<'EXPECT'
+set timeout 600
+spawn bash setup.sh install
+proc answer {question reply} {
+  expect {
+    $question { send -- "$reply\r" }
+    timeout { exit 90 }
+    eof { exit 91 }
+  }
+}
+answer "(contient l'ex" "   "
+answer "(contient l'ex" " ~/assettoserver/AssettoServer "
+answer "(contient server_cfg.ini)" "\"/root/assettoserver/cfg\""
+answer "(contient cars et tracks)" "root/assettoserver/content"
+answer "du dossier cfg ?" "o"
+answer "Installer le panel dans" "o"
+answer "cuter ces commandes" "o"
+expect {
+  "une seule fois" {}
+  timeout { exit 92 }
+  eof { exit 93 }
+}
+expect eof
+lassign [wait] pid spawnid os_error code
+exit $code
+EXPECT
+healthy
+grep -qx "AC_SERVER_DIR=$root_game" /etc/ac-panel/setup.conf
+password="$(sed -n 's/^ADMIN_PASSWORD=//p' /etc/ac-panel/environment)"
+jq -n --arg password "$password" '{username: "admin", password: $password}' |
+  api -d @- http://127.0.0.1:8080/api/login
+version="$(api http://127.0.0.1:8080/api/settings | jq -r .version)"
+api -X PUT -d "{\"version\":\"$version\",\"values\":{\"NAME\":\"Depuis root\"}}" http://127.0.0.1:8080/api/settings >/dev/null
+grep -qx 'NAME=Depuis root' "$root_game/cfg/server_cfg.ini"
+bash setup.sh doctor
+bash setup.sh uninstall --purge --yes
+[[ -f $root_game/AssettoServer ]]
 printf '\nTous les scénarios ont réussi.\n'
