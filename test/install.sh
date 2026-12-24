@@ -2,7 +2,7 @@
 # Test d'installation réel. DESTRUCTIF pour un panel existant : il se termine par
 # une purge. À lancer uniquement sur une machine jetable, en root.
 set -Eeuo pipefail
-trap 'echo "ÉCHEC ligne $LINENO" >&2; journalctl -u ac-panel -n 40 --no-pager >&2 || true' ERR
+trap 'echo "::error::ÉCHEC ligne $LINENO : $(tail -n 3 /var/log/ac-panel-setup.log | tr "\n" " ")"; journalctl -u ac-panel -n 40 --no-pager >&2 || true' ERR
 
 if [[ -z ${CI:-}${GITHUB_ACTIONS:-} && ${AC_PANEL_TEST_MACHINE:-} != jetable ]]; then
   if [[ -e /opt/ac-panel || -e /var/lib/ac-panel || -e /etc/ac-panel ]]; then
@@ -107,7 +107,7 @@ cp -R "$game" "$root_game"
 chmod 700 /root
 expect 3 env AC_SERVER_DIR="$root_game" AC_SERVER_CFG_DIR="$root_game/cfg" AC_SERVER_CONTENT_DIR="$root_game/content" bash setup.sh install --yes
 apt-get install -y expect >/dev/null
-SUDO_USER=root expect <<'EXPECT'
+SUDO_USER=root /usr/bin/expect <<'EXPECT'
 set timeout 600
 spawn bash setup.sh install
 proc answer {question reply} {
