@@ -78,10 +78,10 @@ jobs:
           test "$(ps -o user= -p "$pid" | tr -d ' ')" = "${{ matrix.user }}"
       - name: Création du compte depuis la page d'installation
         run: |
-   folder="$(systemctl show --property WorkingDirectory --value assettoserver-manager)"
-   code="$(sudo cat "$folder/data/panel/setup-code.txt")"
-   body="{\"code\":\"$code\",\"name\":\"admin\",\"password\":\"mot-de-passe-de-test\"}"
-   curl --fail-with-body --silent --show-error -H "Content-Type: application/json" -d "$body" http://127.0.0.1:8420/api/setup
+          folder="$(systemctl show --property WorkingDirectory --value assettoserver-manager)"
+          code="$(sudo cat "$folder/data/panel/setup-code.txt")"
+          body="{\"code\":\"$code\",\"name\":\"admin\",\"password\":\"mot-de-passe-de-test\"}"
+          curl --fail-with-body --silent --show-error -H "Content-Type: application/json" -d "$body" http://127.0.0.1:8420/api/setup
           sudo test ! -e "$folder/data/panel/setup-code.txt"
       - name: Mise à jour du panel puis retour arrière
         if: matrix.mode == 'dedicated'
@@ -94,10 +94,10 @@ jobs:
       - name: Désinstallation complète
         run: |
           sudo bash scripts/uninstall.sh --delete-data --delete-account --yes
-   test ! -e /etc/systemd/system/assettoserver-manager.service
-   test ! -e /opt/assettoserver-manager
-   ! systemctl is-active --quiet assettoserver-manager
-   ! id asm 2>/dev/null
+          test ! -e /etc/systemd/system/assettoserver-manager.service
+          test ! -e /opt/assettoserver-manager
+          if systemctl is-active --quiet assettoserver-manager; then exit 1; fi
+          if id asm; then exit 1; fi
       - name: Journal du service
         if: failure()
         run: sudo journalctl -u assettoserver-manager -n 50 --no-pager

@@ -286,12 +286,13 @@ def test_interface_only_calls_existing_routes(admin):
     for script in folder.glob("*.js"):
         text = script.read_text("utf-8")
         for call in re.findall(r"(?:api|stream|downloadUrl)\([`\"]([^`\"]+)[`\"]", text):
-            path = call.split("?")[0].replace("${base}", "/installations/X").replace("${url}", "")
+            path = re.sub(r"\$\{(context\.)?base\}", "/installations/X", call.split("?")[0])
             path = "/api" + re.sub(r"\$\{(?:[^{}]|\{[^}]*\})*\}", "X", path)
-            pattern = re.compile(re.escape(path).replace("X", "[^/]+"))
+                   pattern = re.escape(path).replace("X", "[^/]+")
             known = any(
-                pattern.fullmatch(r) or re.fullmatch(r.replace("X", "[^/]+"), path) for r in routes
+                re.fullmatch(pattern, route) or re.fullmatch(route.replace("X", "[^/]+"), path)
+                for route in routes
             )
-            assert known, f"{script.name} : {path}"
+     assert known, f"{script.name} : {path}"
             checked += 1
     assert checked > 30
