@@ -99,7 +99,9 @@ def main(argv: list[str]) -> int:
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel=channel)
-            page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="fr-FR")
+            size = {"width": 1440, "height": 900}
+            # Sans animation, chaque capture montre l'état final.
+            page = browser.new_page(viewport=size, locale="fr-FR", reduced_motion="reduce")
             page.set_default_timeout(15_000)
             page.on("pageerror", lambda error: problems.append(f"exception : {error}"))
             page.goto(f"http://127.0.0.1:{PORT}/")

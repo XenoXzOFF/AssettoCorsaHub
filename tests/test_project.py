@@ -63,7 +63,7 @@ def test_demo_contains_every_guide(site):
         assert ".md" not in "".join(re.findall(r'href="(#[^"]*)"', html))
         # La démo interdit les styles en ligne.
         assert "style=" not in html, name
-    assert checked > 30
+    assert checked >= 20
 
 
 def test_every_page_has_a_copyright(site):

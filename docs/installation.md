@@ -154,7 +154,7 @@ Ouvrez <http://127.0.0.1:8420>. Vous pouvez maintenant [installer AssettoServer]
 
 ## Démarrage automatique
 
-Ces méthodes n'ont pas encore été essayées en conditions réelles : vérifiez le résultat après un redémarrage.
+Le service système Linux est installé et contrôlé à chaque envoi sur GitHub. Les autres méthodes n'ont pas encore été essayées en conditions réelles : vérifiez le résultat après un redémarrage.
 
 ### Linux, service utilisateur
 

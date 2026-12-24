@@ -25,17 +25,17 @@ DEMO_PAGES = (
     "security docs"
 ).split()
 
-# Fait défiler la page entière, puis compte les blocs qui ne sont pas apparus.
-REVEAL_ALL = """async () => {
-                const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
-                for (let y = 0; y <= document.documentElement.scrollHeight; y += 450) {
-    window.scrollTo({ top: y, behavior: "instant" });
-    await wait(60);
-                }
-                const blocks = ".feature, .list, .commands, .install .table, footer";
-                const all = [...document.querySelectorAll(blocks)];
-  return all.filter((block) => !block.matches(".seen")).length;
-}"""
+REVEALED = ".feature, .list, .commands, .install .table, footer"
+
+
+def count_hidden(page: Page) -> int:
+    """Fait défiler la page entière et compte les blocs qui n'apparaissent pas."""
+    height = page.evaluate("document.documentElement.scrollHeight")
+    for y in range(0, height + 450, 450):
+        page.evaluate("y => window.scrollTo({ top: y, behavior: 'instant' })", y)
+        page.wait_for_timeout(60)
+    page.wait_for_timeout(200)
+    return page.locator(f":is({REVEALED}):not(.seen)").count()
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -139,7 +139,7 @@ def main(argv: list[str]) -> int:
             page.set_viewport_size({"width": width, "height": 900})
             for path in ("", *(f"docs/{name}.html" for name in ORDER)):
                 page.goto(f"{base}/{path}")
-                hidden = page.evaluate(REVEAL_ALL)
+                hidden = count_hidden(page)
                 if hidden:
                     problems.append(f"/{path} : {hidden} éléments restent masqués")
                 actual = page.evaluate("document.documentElement.scrollWidth")

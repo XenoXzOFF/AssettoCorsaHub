@@ -74,8 +74,10 @@ Les éditeurs conservent les commentaires et les clés inconnues. Chaque modific
 | --- | --- | --- | --- |
 | Windows 10 / 11 x64 | Oui | Oui | Installation, démarrage et arrêt réels essayés sous Windows 11 |
 | Windows 11 ARM64 | Prévu | Archive x64, par émulation | Pas encore testé |
-| Linux x64 et ARM64 (glibc) | Prévu | Archives officielles disponibles | Pas encore testé |
-| macOS Intel et Apple Silicon | Prévu | **Non : aucune version officielle** | Pas encore testé |
+| Linux x64 (glibc) | Oui | Archive officielle disponible | Installateur essayé sur Debian 12, Ubuntu 22.04, Fedora et Arch ; serveur de jeu pas encore testé |
+| Linux ARM64 (glibc) | Prévu | Archive officielle disponible | Pas encore testé |
+| macOS Apple Silicon | Oui | **Non : aucune version officielle** | Script d'installation essayé |
+| macOS Intel | Prévu | **Non : aucune version officielle** | Pas encore testé |
 
 Sur macOS, le panel peut servir à découvrir l'interface en mode simulation. Le serveur de jeu doit tourner sous Windows ou Linux.
 
@@ -225,14 +227,15 @@ N'ouvrez jamais le port 8420 directement sur Internet. Utilisez un VPN ou un pro
 - [x] Interface contrôlée dans un navigateur, sur ordinateur et en largeur mobile
 - [x] Documentation, page de présentation et démo statique
 - [x] Script d'installation Windows
-- [ ] Scripts d'installation Linux et macOS : écrits, à valider
+- [x] Scripts d'installation Linux et macOS
+- [x] Service système Linux, avec compte dédié ou root
 - [ ] Tests sous Linux et macOS : workflow écrit, à exécuter
 - [ ] Mise en ligne du site et de la démo : workflow écrit, à activer
 - [ ] Releases automatiques : workflow écrit, à valider avec une première version
 - [ ] Image Docker
 - [ ] Traduction anglaise
 
-Les cases cochées désignent des éléments réellement essayés sous Windows 11.
+Les cases cochées désignent des éléments réellement essayés, sous Windows 11 ou sur les machines de GitHub Actions.
 
 ## Contribuer
 
