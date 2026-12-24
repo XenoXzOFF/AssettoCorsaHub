@@ -1,6 +1,7 @@
 // Construction du DOM. Les textes passent toujours par des nœuds texte :
 // aucune donnée du serveur n'est interprétée comme du HTML.
 import { locale, t } from "./i18n.js";
+import { play, reduced } from "./motion.js";
 
 const ICONS = {
   gauge: '<path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
@@ -14,6 +15,7 @@ const ICONS = {
   archive: '<path d="M3 5h18v4H3zM5 9v11h14V9M10 13h4"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6z"/>',
+  book: '<path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
 };
 
@@ -42,7 +44,12 @@ export function h(tag, props = {}, ...children) {
 export function toast(message, bad = false) {
   const node = h("div", { class: bad ? "toast bad" : "toast" }, message);
   document.getElementById("toasts").append(node);
-  setTimeout(() => node.remove(), bad ? 8000 : 4000);
+  setTimeout(async () => {
+    const leaving = play(node, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(24px)" }],
+      { duration: 200, fill: "forwards" });
+    await leaving?.finished.catch(() => {});
+    node.remove();
+  }, bad ? 8000 : 4000);
 }
 
 // Bouton qui se désactive pendant l'action et affiche ses erreurs.
@@ -100,17 +107,31 @@ export function facts(entries) {
 export function tabs(entries) {
   const body = h("div", {});
   const bar = h("div", { class: "tabs", role: "tablist" });
+  const mark = h("span", { class: "tab-mark", "aria-hidden": "true" });
+  let current = 0;
+  // Le trait glisse vers l'onglet choisi, et suit la barre si elle change de largeur.
+  const place = () => {
+    const tab = bar.children[current];
+    if (tab.offsetWidth) mark.style.transform = `translate(${tab.offsetLeft}px, ${tab.offsetTop + tab.offsetHeight - 2}px) scaleX(${tab.offsetWidth})`;
+  };
   const open = async (index) => {
-    [...bar.children].forEach((b, i) => b.setAttribute("aria-selected", String(i === index)));
+    const side = Math.sign(index - current) * 16;
+    current = index;
+    bar.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-selected", String(i === index)));
+    place();
     try {
       const content = await entries[index][1]();
-      if (bar.children[index].getAttribute("aria-selected") === "true") body.replaceChildren(content);
+      if (current !== index) return;
+      body.replaceChildren(content);
+      if (side) play(body, [{ opacity: 0, transform: `translateX(${side}px)` }, { opacity: 1, transform: "none" }], { duration: 260 });
     } catch (error) {
       body.replaceChildren(h("p", { class: "notice bad" }, error.message));
     }
   };
   entries.forEach(([label], index) =>
     bar.append(h("button", { type: "button", role: "tab", onclick: () => open(index) }, t(label))));
+  bar.append(mark);
+  new ResizeObserver(place).observe(bar);
   open(0);
   return h("div", { class: "stack" }, bar, body);
 }
@@ -118,7 +139,8 @@ export function tabs(entries) {
 export function modal(title, content, buttons) {
   const dialog = h("dialog", {}, h("div", { class: "stack" },
     h("h2", {}, t(title)), content, h("div", { class: "row end" }, buttons)));
-  dialog.addEventListener("close", () => dialog.remove());
+  // Laisse à la fenêtre le temps de se refermer avant de la retirer.
+  dialog.addEventListener("close", () => setTimeout(() => dialog.remove(), reduced() ? 0 : 200));
   document.body.append(dialog);
   dialog.showModal();
   return dialog;

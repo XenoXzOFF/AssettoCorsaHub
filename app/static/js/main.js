@@ -1,7 +1,8 @@
 // Point d'entrée : session, navigation et choix de l'installation.
-import { api, setCsrf } from "./api.js";
+import { api, extraPages, setCsrf } from "./api.js";
 import { button, field, h, icon, select, toast } from "./dom.js";
 import { t } from "./i18n.js";
+import { moveNavMark } from "./motion.js";
 import * as files from "./pages-files.js";
 import * as config from "./pages-config.js";
 import * as server from "./pages-server.js";
@@ -19,7 +20,11 @@ const PAGES = [
   ["backups", "Sauvegardes", "archive", files.backups, true],
   ["settings", "Paramètres", "settings", system.settings],
   ["security", "Sécurité", "shield", system.security],
+  ...extraPages,
 ];
+
+const legal = () => h("footer", { class: "legal" }, h("p", {}, "© 2026 XenoXzOFF"),
+  h("p", {}, t("Logiciel libre sous licence MIT, indépendant de Kunos Simulazioni")));
 
 const root = document.getElementById("app");
 const state = { items: [], id: Number(localStorage.getItem("asm:installation")), session: null };
@@ -56,7 +61,7 @@ function showLogin(session) {
       submit.disabled = false;
     }
   });
-  root.replaceChildren(h("main", { class: "login" }, form));
+  root.replaceChildren(h("main", { class: "login" }, form, legal()));
   password.focus();
 }
 
@@ -68,7 +73,7 @@ async function refresh() {
 async function render() {
   leave();
   const current = ++renderId;
-  const name = location.hash.slice(2) || "dashboard";
+  const [name, ...path] = (location.hash.slice(2) || "dashboard").split("/");
   const page = PAGES.find(([key]) => key === name) ?? PAGES[0];
   const main = h("main", { class: "main" }, h("p", { class: "muted" }, t("Chargement")));
   const picker = select(state.items.map((item) => [item.id, item.name]), state.id, {
@@ -81,11 +86,12 @@ async function render() {
   });
   const brand = () => h("div", { class: "brand" },
     h("img", { src: new URL("../img/favicon.svg", import.meta.url).href, alt: "" }), "AssettoServer Manager");
+  const mark = h("span", { class: "nav-mark", "aria-hidden": "true" });
   const shell = h("div", { class: "shell" },
     h("div", { class: "topbar" }, brand(),
       h("button", { type: "button", class: "btn small", "aria-label": t("Menu"), onclick: () => shell.classList.toggle("open") }, icon("menu"))),
     h("aside", { class: "sidebar" }, brand(), state.items.length > 0 && picker,
-      h("nav", { class: "nav", "aria-label": t("Navigation principale") }, PAGES.map(([key, label, glyph]) =>
+      h("nav", { class: "nav", "aria-label": t("Navigation principale") }, mark, PAGES.map(([key, label, glyph]) =>
  h("a", { href: `#/${key}`, "aria-current": key === page[0] && "page" }, icon(glyph), t(label)))),
       h("footer", {}, h("small", { class: "muted" }, `Version ${state.session.version}`),
  button("Se déconnecter", async () => {
@@ -95,6 +101,7 @@ async function render() {
     main);
   root.replaceChildren(...[state.session.simulation && h("div", { class: "banner" },
     t(state.session.demo ? "DEMO – MODE SIMULATION" : "MODE SIMULATION – aucun vrai serveur n'est lancé")), shell].filter(Boolean));
+  moveNavMark(shell.querySelector(".nav"), mark);
   document.title = `${t(page[1])} · AssettoServer Manager`;
 
   const item = state.items.find((entry) => entry.id === state.id);
@@ -102,6 +109,7 @@ async function render() {
     item,
     items: state.items,
     session: state.session,
+    path,
     base: `/installations/${state.id}`,
     onLeave: (clean) => (current === renderId ? cleanups.push(clean) : clean()),
     reload: async () => { await refresh(); if (current === renderId) await render(); },
@@ -115,7 +123,11 @@ async function render() {
         h("div", { class: "row" }, h("a", { class: "btn primary", href: "#/install" }, t("Installer AssettoServer")),
           h("a", { class: "btn", href: "#/installations" }, t("Ajouter une installation"))))
       : await page[3](context);
-    if (current === renderId) main.replaceChildren(h("div", { class: "page" }, content));
+    if (current !== renderId) return;
+    // Les éléments n'arrivent en cascade qu'à l'ouverture, pas à chaque mise à jour.
+    const view = h("div", { class: "page fresh" }, content);
+    main.replaceChildren(view, legal());
+    setTimeout(() => view.classList.remove("fresh"), 900);
   } catch (error) {
     if (current === renderId) main.replaceChildren(h("p", { class: "notice bad" }, error.message));
   }

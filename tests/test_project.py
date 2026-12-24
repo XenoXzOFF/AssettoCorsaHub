@@ -75,6 +75,8 @@ def test_service_templates():
     assert agent["ProgramArguments"][1:] == ["-m", "app"]
     unit = (ROOT / "packaging/systemd/assettoserver-manager.service").read_text("utf-8")
     assert "KillMode=process" in unit and "@ROOT@" in unit
+    system = (ROOT / "packaging/systemd/assettoserver-manager-system.service").read_text("utf-8")
+    assert "KillMode=process" in system and "User=@USER@" in system
 
 
 def test_release_notes():

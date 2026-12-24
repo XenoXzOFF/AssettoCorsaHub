@@ -25,7 +25,19 @@ function Find-Python {
             if ($LASTEXITCODE -eq 0 -and $path) { return [string]$path }
         } catch { continue }
     }
-    throw 'Python 3.11 ou plus est introuvable. Installez-le avec : winget install Python.Python.3.12'
+    return $null
+}
+
+function Install-Python {
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        throw 'Python 3.11 ou plus est introuvable, et winget aussi. Installez Python depuis https://www.python.org/downloads/'
+    }
+    Write-Host 'Python 3.11 ou plus : absent, installation avec winget'
+    Invoke-Checked 'winget' @('install', '--id', 'Python.Python.3.12', '--exact', '--scope', 'user', '--silent', '--accept-package-agreements', '--accept-source-agreements') | Out-Host
+    # Le PATH de cette fenetre ne connait pas encore le nouveau Python.
+    $installed = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'
+    if (Test-Path $installed) { return $installed }
+    throw 'Python est installe. Rouvrez PowerShell, puis relancez ce script.'
 }
 
 $identity = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
@@ -37,6 +49,7 @@ Push-Location $root
 try {
     if (-not (Test-Path $venvPython)) {
         $python = Find-Python
+        if (-not $python) { $python = Install-Python }
         Write-Host "Python : $python"
         Invoke-Checked $python @('-m', 'venv', '.venv')
     }

@@ -6,7 +6,7 @@ Une personne connectée au panel peut démarrer un programme et modifier ses fic
 
 1. Gardez l'écoute sur `127.0.0.1` si vous n'avez pas besoin d'accès distant.
 2. N'exposez jamais le port 8420 directement sur Internet.
-3. Lancez le panel avec un compte ordinaire, jamais root ou administrateur.
+3. Lancez le panel avec un compte ordinaire ou dédié. L'installateur Linux accepte root, mais une faille du panel ou d'un serveur de jeu donnerait alors accès à toute la machine.
 4. Choisissez un mot de passe unique.
 5. Mettez à jour le panel, Python et le système.
 
@@ -70,7 +70,7 @@ Changer le mot de passe ferme toutes les sessions.
 
 Le compte du panel doit pouvoir lire et écrire dans son dossier de données et dans les dossiers des serveurs, et exécuter AssettoServer.
 
-- **Linux** : utilisez un compte dédié. Le panel n'appelle jamais `sudo` ; aucune règle sudoers n'est nécessaire. Les ports par défaut sont supérieurs à 1024 et ne demandent aucun privilège.
+- **Linux** : utilisez un compte dédié, que `scripts/install.sh` crée pour vous en root. Le panel n'appelle jamais `sudo` ; aucune règle sudoers n'est nécessaire. Les ports par défaut sont supérieurs à 1024 et ne demandent aucun privilège.
 - **Windows** : un compte standard suffit. Choisissez un dossier hors de `Program Files`. Windows peut demander une autorisation de pare-feu au premier démarrage du serveur.
 - **macOS** : un compte standard suffit pour le panel.
 

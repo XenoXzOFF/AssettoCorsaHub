@@ -2,6 +2,7 @@
 import { api, downloadUrl, stream } from "./api.js";
 import { button, bytes, card, confirmAction, date, duration, facts, h, head, select, table, toast } from "./dom.js";
 import { t } from "./i18n.js";
+import { tween } from "./motion.js";
 import { changeVersion } from "./pages-system.js";
 
 const STATES = { running: "En ligne", starting: "Démarrage", stopped: "Arrêté", error: "Erreur" };
@@ -13,6 +14,15 @@ const ACTIONS = {
   installation_added: "Installation ajoutée", installation_removed: "Installation retirée",
   login: "Connexion refusée", password_changed: "Mot de passe modifié",
 };
+
+// Le drapeau n'est redessiné, donc agité, que si l'état change.
+function drawOnce(node) {
+  let last;
+  return (key, build) => {
+    if (key !== last) node.replaceChildren(...build());
+    last = key;
+  };
+}
 
 const flag = (state) => h("div", { class: `flag ${state}` }, h("span", {}, t(STATES[state])));
 
@@ -65,20 +75,26 @@ export async function dashboard(context) {
     api(`${base}/status`), api(`/operations?installation_id=${item.id}`)]);
   const actions = controls(context);
   const status = h("div", { class: "stack" });
-  const stats = h("div", { class: "stats" });
   const details = h("div", {});
-  const stat = (label, value, note) => h("div", { class: "card stat" },
-    h("span", { class: "soft" }, t(label)), h("strong", {}, value), h("small", { class: "muted" }, note));
+  const showStatus = drawOnce(status);
+  const stat = (label) => {
+    const value = h("strong");
+    const note = h("small", { class: "muted" });
+    const node = h("div", { class: "card stat" }, h("span", { class: "soft" }, t(label)), value, note);
+    return { node, set: (number, text, format) => { tween(value, number, format); note.textContent = text; } };
+  };
+  const [players, traffic, cpu, memory] = ["Joueurs", "Voitures IA", "Processeur", "Mémoire"].map(stat);
+  const stats = h("div", { class: "stats" }, [players, traffic, cpu, memory].map((entry) => entry.node));
+  const percent = (value) => `${value.toLocaleString("fr", { maximumFractionDigits: 1 })} %`;
   const draw = ({ process, server }) => {
     actions.update(process.state);
-    status.replaceChildren(...[flag(process.state), exitText(process) && h("p", { class: "notice bad" }, exitText(process), " ",
-      h("a", { href: "#/logs" }, t("Voir les logs")))].filter(Boolean));
+    showStatus(`${process.state} ${process.exit_code}`, () => [flag(process.state), exitText(process)
+      && h("p", { class: "notice bad" }, exitText(process), " ", h("a", { href: "#/logs" }, t("Voir les logs")))].filter(Boolean));
     const active = process.state === "running";
-    stats.replaceChildren(
-      stat("Joueurs", server.live?.players ?? "—", t("sur {max} places", { max: server.max_clients ?? "—" })),
-      stat("Voitures IA", server.ai_cars, t("sur {count} voitures actives", { count: server.cars })),
-      stat("Processeur", active ? `${process.cpu_percent.toLocaleString("fr")} %` : "—", t("part de la machine entière")),
-      stat("Mémoire", active ? bytes(process.memory_bytes) : "—", t("{free} libres sur le disque", { free: bytes(server.disk_free) })));
+    players.set(server.live?.players ?? "—", t("sur {max} places", { max: server.max_clients ?? "—" }));
+    traffic.set(server.ai_cars, t("sur {count} voitures actives", { count: server.cars }));
+    cpu.set(active ? process.cpu_percent : "—", t("part de la machine entière"), percent);
+    memory.set(active ? process.memory_bytes : "—", t("{free} libres sur le disque", { free: bytes(server.disk_free) }), bytes);
     details.replaceChildren(facts([
       ["Nom", server.name],
       ["Circuit", [server.track, server.layout].filter(Boolean).join(" · ")],
@@ -111,9 +127,12 @@ export async function management(context) {
     api(`${base}/status`), api("/system"), api(`/operations?installation_id=${item.id}`)]);
   const actions = controls(context);
   const process = h("div", { class: "stack" });
+  const state = h("div", {});
+  const showState = drawOnce(state);
   const draw = (data) => {
     actions.update(data.process.state);
-    process.replaceChildren(flag(data.process.state), facts([
+    showState(data.process.state, () => [flag(data.process.state)]);
+    process.replaceChildren(facts([
       ["PID", data.process.pid], ["En ligne depuis", data.process.pid ? duration(data.process.uptime) : null],
       ["Dernier code de sortie", data.process.exit_code], ["Dernier arrêt", date(data.process.stopped_at)]]));
   };
@@ -128,7 +147,7 @@ export async function management(context) {
   return [
     head("Gestion du serveur", item.path, ...actions.nodes),
     h("div", { class: "columns" }, card("Historique des démarrages et arrêts", history(runs)),
-      h("div", { class: "stack" }, card("Processus", process),
+      h("div", { class: "stack" }, card("Processus", state, process),
         card("Démarrage automatique", h("p", { class: "soft" },
    t(services[system.service_manager] ?? "Aucun gestionnaire de services détecté sur ce système"))))),
   ];

@@ -54,3 +54,51 @@ jobs:
       - run: ${{ matrix.command }}
       - name: Le panel installé se charge
         run: ${{ matrix.python }} -m app --help
+
+  linux-root:
+    name: Installation Linux en root / ${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: dedicated
+            user: asm
+          - mode: root
+            user: root
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q expect
+      - name: Installation en répondant aux questions
+        run: sudo expect scripts/dev/try_install_linux.exp ${{ matrix.mode }}
+      - name: Le service répond avec le bon compte
+        run: |
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8420/
+          pid="$(systemctl show --property MainPID --value assettoserver-manager)"
+          test "$(ps -o user= -p "$pid" | tr -d ' ')" = "${{ matrix.user }}"
+      - name: Relancer le script met à jour sans rien demander
+        run: |
+          sudo bash scripts/install.sh < /dev/null
+          sudo bash scripts/start.sh
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8420/
+      - name: Journal du service
+        if: failure()
+        run: sudo journalctl -u assettoserver-manager -n 50 --no-pager
+
+  linux-distributions:
+    name: Installation Linux / ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12", "ubuntu:22.04", "fedora:latest", "archlinux:latest"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compte dédié, Python installé par le script
+        run: bash scripts/install.sh --account asm --no-service --network 192.0.2.10 --yes < /dev/null
+      - name: Le compte dédié lance le panel
+        run: |
+          grep -q 192.0.2.10 /opt/assettoserver-manager/.env
+          cd /opt/assettoserver-manager
+          runuser -u asm -- .venv/bin/python -m app --help

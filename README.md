@@ -98,8 +98,11 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 git clone https://github.com/XenoXzOFF/AssettoCorsaHub.git
 cd AssettoCorsaHub
 bash scripts/install.sh
-bash scripts/start.sh
 ```
+
+Lancé en root (ou avec `sudo`), le script demande s'il faut créer un **compte dédié** (recommandé) ou utiliser **root**. Il installe Python si besoin, règle l'accès au panel et propose le démarrage automatique. Lancé avec un compte ordinaire, il installe le panel dans ce compte ; démarrez-le ensuite avec `bash scripts/start.sh`.
+
+Sur un serveur distant, le script affiche la commande du tunnel SSH à ouvrir depuis votre ordinateur.
 
 ### macOS
 
@@ -165,6 +168,8 @@ git pull
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
+Si le panel a été installé en root sous Linux, lancez plutôt `git pull` puis `bash scripts/install.sh` : le script garde vos choix et redémarre le service.
+
 Sous Windows, remplacez `.venv/bin/python` par `.\.venv\Scripts\python.exe`. La version du panel et celle d'AssettoServer sont indépendantes : AssettoServer se met à jour depuis la page **Installations**.
 
 ## Documentation
@@ -205,7 +210,7 @@ Les fichiers du serveur restent la référence : le panel les relit au lieu d'en
 - Le mot de passe est haché avec Argon2id, et les tentatives de connexion sont limitées.
 - Les sessions utilisent un cookie `HttpOnly` et un jeton CSRF.
 - Les archives sont contrôlées avant extraction, et aucune commande ne passe par un shell.
-- Le panel n'a pas besoin des droits administrateur : **ne le lancez pas en root**.
+- Le panel n'a pas besoin des droits administrateur. Sous Linux, l'installateur peut créer un compte dédié ; faire tourner le panel en root reste possible, mais **déconseillé**.
 
 N'ouvrez jamais le port 8420 directement sur Internet. Utilisez un VPN ou un proxy HTTPS, comme expliqué dans le [guide de sécurité](docs/security.md).
 

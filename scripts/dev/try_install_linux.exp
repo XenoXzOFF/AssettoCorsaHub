@@ -1,0 +1,43 @@
+#!/usr/bin/expect -f
+# Répond aux questions de install.sh comme une personne, en root.
+# Utilisation : expect scripts/dev/try_install_linux.exp dedicated|root
+# À réserver à une machine jetable : crée un compte et un service système.
+set timeout 300
+set mode [lindex $argv 0]
+set password "mot-de-passe-de-test"
+
+proc answer {question reply} {
+    expect {
+        $question { send -- "$reply\r" }
+        timeout { puts "Question absente : $question"; exit 1 }
+        eof { puts "Arrêt avant : $question"; exit 1 }
+    }
+}
+
+spawn bash scripts/install.sh
+if {$mode eq "dedicated"} {
+    answer "Votre choix" "1"
+    answer "Nom du compte" ""
+} else {
+    answer "Votre choix" "2"
+}
+expect {
+    "Comment ouvrir le panel" {}
+    timeout { puts "Question d'accès absente"; exit 1 }
+    eof { puts "Arrêt avant la question d'accès"; exit 1 }
+}
+answer "Votre choix" "1"
+# Une première saisie trop courte doit être refusée, puis redemandée.
+answer "Nouveau mot de passe" "court"
+answer "Confirmez" "court"
+answer "Nouveau mot de passe" $password
+answer "Confirmez" $password
+answer "chaque d" "o"
+expect {
+    "Service actif" {}
+    timeout { puts "Service non démarré"; exit 1 }
+    eof { puts "Arrêt avant le démarrage du service"; exit 1 }
+}
+expect eof
+set result [wait]
+exit [lindex $result 3]

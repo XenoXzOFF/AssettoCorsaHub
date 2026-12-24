@@ -2,6 +2,9 @@
 // simulée : aucune autre partie de l'interface ne parle au réseau.
 let csrf = "";
 
+// Pages ajoutées par la démo : le vrai panel n'en a pas.
+export const extraPages = [];
+
 export const setCsrf = (value) => { csrf = value || ""; };
 export const downloadUrl = (path) => `/api${path}`;
 

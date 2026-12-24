@@ -45,7 +45,7 @@ def render_images(browser: Browser) -> None:
        font-family:"Segoe UI",system-ui,sans-serif; position:relative }}
             div {{ position:absolute; left:64px; top:50%; transform:translateY(-50%); width:430px }}
             svg {{ width:72px }}
-     h1 {{ font-size:46px; line-height:50px; font-weight:600; margin:20px 0 16px }}
+            h1 {{ font-size:46px; line-height:50px; font-weight:600; margin:20px 0 16px }}
             p {{ font-size:22px; line-height:30px; color:#a1a1a6; margin:0 }}
             img {{ position:absolute; left:550px; top:56px; width:960px; border-radius:12px;
        border:1px solid #333336 }}

@@ -20,7 +20,13 @@ done
 
 [ "$(uname -s)" = "Darwin" ] || die "ce script est réservé à macOS."
 refuse_root
-PYTHON="$(find_python)" || die "Python 3.11 ou plus est introuvable. Installez-le avec : brew install python"
+if ! PYTHON="$(find_python)"; then
+  command -v brew >/dev/null 2>&1 ||
+    die "Python 3.11 ou plus est introuvable. Installez Homebrew (https://brew.sh), puis relancez."
+  echo "Python 3.11 ou plus : absent, installation avec Homebrew"
+  brew install python
+  PYTHON="$(find_python)" || die "Python 3.11 ou plus reste introuvable."
+fi
 
 install_panel "$PYTHON"
 create_password

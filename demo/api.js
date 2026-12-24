@@ -1,6 +1,7 @@
 // Remplace app/static/js/api.js dans la démonstration. Tout se passe en
 // mémoire : ce fichier n'effectue aucune requête réseau.
 import * as data from "./demo-data.js";
+import { docsPage } from "./demo-docs.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const db = clone({ ...data });
@@ -292,6 +293,7 @@ function route(method, url, body) {
 
 // --- Même interface publique que le vrai api.js --------------------------
 
+export const extraPages = [["docs", "Documentation", "book", docsPage]];
 export const setCsrf = () => {};
 export const downloadUrl = () =>
   `data:text/plain;charset=utf-8,${encodeURIComponent("Fichier fictif de la démonstration d'AssettoServer Manager\n")}`;

@@ -1,6 +1,6 @@
 # Installer le panel
 
-Le panel s'installe dans un environnement Python isolé. Il n'a pas besoin de droits administrateur.
+Le panel s'installe dans un environnement Python isolé. Il n'a pas besoin de droits administrateur pour fonctionner.
 
 ## 1. Installer Python et Git
 
@@ -62,6 +62,38 @@ C'est la méthode conseillée. Le script effectue les étapes 3 et 5 ci-dessous.
 | macOS | `bash scripts/install_macos.sh` | `bash scripts/start.sh` |
 
 Pour lancer aussi le panel à l'ouverture de votre session, ajoutez `-StartAtLogon` sous Windows ou `--service` sous Linux et macOS.
+
+### Linux en root
+
+Sur un serveur où vous êtes connecté en root, lancez `bash scripts/install.sh`. Avec un compte qui a `sudo`, lancez `sudo bash scripts/install.sh`. Le script pose ces questions :
+
+| Question | Choix |
+| --- | --- |
+| Compte | Compte dédié, `asm` par défaut (recommandé), ou root |
+| Python | Installation automatique s'il manque, avec `apt`, `dnf` ou `pacman` |
+| Accès | Tunnel SSH (recommandé), ou accès direct par le réseau en HTTP |
+| Mot de passe | Celui du panel, 12 caractères au minimum |
+| Démarrage | Service système, lancé avec la machine |
+
+| | Compte dédié | root |
+| --- | --- | --- |
+| Emplacement | `/opt/assettoserver-manager` | Le dossier cloné |
+| Droits | Le compte n'écrit que dans `data` | Toute la machine |
+
+Le dossier cloné sert ensuite aux mises à jour : gardez-le.
+
+Pour une installation sans question, sauf le mot de passe :
+
+```bash
+sudo bash scripts/install.sh --account asm --service --yes
+```
+
+`--root` choisit root, `--network ADRESSE` ouvre l'accès direct et `--help` liste toutes les options. Avec un compte dédié, le mot de passe se change ainsi :
+
+```bash
+cd /opt/assettoserver-manager
+sudo runuser -u asm -- .venv/bin/python -m app set-password
+```
 
 Les étapes suivantes décrivent la même installation à la main.
 
@@ -133,47 +165,22 @@ systemctl --user restart assettoserver-manager
 systemctl --user disable --now assettoserver-manager
 ```
 
-### Linux, service système avec compte dédié
+### Linux, service système
 
-Cette variante convient à un serveur distant. Elle utilise le dossier `/opt/assettoserver-manager`.
-
-```bash
-sudo useradd --system --create-home --shell /usr/sbin/nologin asm
-sudo git clone https://github.com/XenoXzOFF/AssettoCorsaHub.git /opt/assettoserver-manager
-sudo chown -R asm:asm /opt/assettoserver-manager
-cd /opt/assettoserver-manager
-sudo -u asm python3 -m venv .venv
-sudo -u asm .venv/bin/python -m pip install -r requirements.txt
-sudo -u asm .venv/bin/python -m app set-password
-```
-
-Créez `/etc/systemd/system/assettoserver-manager.service` :
-
-```ini
-[Unit]
-Description=AssettoServer Manager
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=asm
-Group=asm
-WorkingDirectory=/opt/assettoserver-manager
-ExecStart=/opt/assettoserver-manager/.venv/bin/python -m app
-Restart=on-failure
-KillMode=process
-NoNewPrivileges=true
-
-[Install]
-WantedBy=multi-user.target
-```
-
-`KillMode=process` laisse les serveurs de jeu en marche quand vous redémarrez le panel. Activez ensuite le service :
+Lancé en root, `scripts/install.sh` propose de créer ce service. Il démarre avec la machine, sans session ouverte :
 
 ```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now assettoserver-manager
 systemctl status assettoserver-manager
+systemctl restart assettoserver-manager
+journalctl -u assettoserver-manager -f
+```
+
+Redémarrer le panel laisse les serveurs de jeu en marche. Pour retirer le service :
+
+```bash
+sudo systemctl disable --now assettoserver-manager
+sudo rm /etc/systemd/system/assettoserver-manager.service
+sudo systemctl daemon-reload
 ```
 
 ### Windows avec le Planificateur de tâches
@@ -209,6 +216,8 @@ rm ~/Library/LaunchAgents/assettoserver-manager.plist
 2. Copiez le dossier `data` en lieu sûr.
 3. Lancez `git pull`, puis la commande `pip install` de l'étape 3.
 4. Relancez le panel.
+
+Pour une installation Linux faite en root, `git pull` puis `sudo bash scripts/install.sh` dans le dossier cloné remplacent les étapes 3 et 4. Le compte, les réglages et le mot de passe sont conservés.
 
 ## Désinstaller
 
