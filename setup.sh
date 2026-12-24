@@ -140,9 +140,9 @@ declare -A DEFAULTS=(
   [AC_PANEL_MIN_FREE_MB]="2048"
   [AC_PANEL_MEMORY_MAX]="1G"
   # Serveur de jeu : chemins absolus OBLIGATOIRES, jamais devinés.
-  #   AC_SERVER_DIR         dossier contenant l'exécutable AssettoServer (ou acServer)
-  #   AC_SERVER_CFG_DIR     dossier contenant server_cfg.ini et entry_list.ini
-  #   AC_SERVER_CONTENT_DIR dossier contenant cars/ et tracks/
+  #   AC_SERVER_DIR : dossier contenant l'exécutable AssettoServer (ou acServer)
+  #   AC_SERVER_CFG_DIR : dossier contenant server_cfg.ini et entry_list.ini
+  #   AC_SERVER_CONTENT_DIR : dossier contenant cars et tracks
   [AC_SERVER_DIR]=""
   [AC_SERVER_CFG_DIR]=""
   [AC_SERVER_CONTENT_DIR]=""
@@ -642,80 +642,6 @@ require_game_paths() {
       if [[ -n $value ]]; then error "$key refusé : $GAME_PATH_ERROR"; fi
       if ! is_interactive; then
         die "$EX_PREREQ" "$key est obligatoire et doit être valide. $label."
-      fi
-      read -r -p "$label : " value || die "$EX_USAGE" "Saisie interrompue."
-    done
-    printf -v "$key" '%s' "$value"
-  done
-  validate_settings
-  for key in "${GAME_PATH_KEYS[@]}"; do info "$key = ${!key}"; done
-}
-
-# Signale les accès manquants sans jamais modifier les permissions du jeu.
-# Retourne 1 si au moins un accès manque.
-check_game_access() {
-  local key flag status=0 flags=(-r -x)
-  if [[ $AC_SERVER_ACCESS == rw ]]; then flags+=(-w); fi
-  for key in "${GAME_PATH_KEYS[@]}"; do
-    for flag in "${flags[@]}"; do
-      if ! runuser -u "$AC_PANEL_USER" -- test "$flag" "${!key}"; then
-        warn "$AC_PANEL_USER n'a pas l'accès « ${flag#-} » à ${!key}. Accordez-le vous-même : le script ne modifie pas ce dossier."
-        status=1
-      fi
-    done
-  done
-  return "$status"
-}
-
-# Vérifie en lecture seule qu'un chemin correspond bien à l'élément attendu.
-# $1 = clé, $2 = chemin. Motif du refus dans GAME_PATH_ERROR.
-GAME_PATH_ERROR=""
-check_game_path() {
-  local path="$2" name
-  GAME_PATH_ERROR=""
-  if [[ $path != /* ]]; then
-    GAME_PATH_ERROR="un chemin absolu est attendu (commençant par /)"
-    return 1
-  fi
-  if [[ ! -d $path ]]; then
-    GAME_PATH_ERROR="dossier introuvable : $path (faute de frappe ou disque non monté ?)"
-    return 1
-  fi
-  case "$1" in
-    AC_SERVER_DIR)
-      for name in AssettoServer AssettoServer.exe AssettoServer.dll acServer acServer.exe; do
-        if [[ -f $path/$name ]]; then return 0; fi
-      done
-      GAME_PATH_ERROR="aucun exécutable AssettoServer ou acServer directement dans $path"
-      ;;
-    AC_SERVER_CFG_DIR)
-      if [[ -f $path/server_cfg.ini && -f $path/entry_list.ini ]]; then return 0; fi
-      GAME_PATH_ERROR="server_cfg.ini et entry_list.ini doivent se trouver directement dans $path"
-      ;;
-    AC_SERVER_CONTENT_DIR)
-      if [[ -d $path/cars && -d $path/tracks ]]; then return 0; fi
-      GAME_PATH_ERROR="les dossiers cars et tracks doivent se trouver directement dans $path"
-      ;;
-  esac
-  return 1
-}
-
-# Exige les trois chemins du serveur de jeu : demandés en mode interactif,
-# erreur bloquante sinon. Aucune valeur n'est proposée ni déduite.
-require_game_paths() {
-  local key value label
-  step "Vérification des chemins du serveur de jeu" "$EX_PREREQ"
-  for key in "${GAME_PATH_KEYS[@]}"; do
-    case "$key" in
-      AC_SERVER_DIR) label="Chemin exact du dossier AssettoServer (contient l'exécutable)" ;;
-      AC_SERVER_CFG_DIR) label="Chemin exact du dossier cfg (contient server_cfg.ini)" ;;
-      *) label="Chemin exact du dossier content (contient cars et tracks)" ;;
-    esac
-    value="${!key}"
-    while [[ -z $value ]] || ! check_game_path "$key" "$value"; do
-      if [[ -n $value ]]; then error "$key refusé : $GAME_PATH_ERROR"; fi
-      if ! is_interactive; then
- die "$EX_PREREQ" "$key est obligatoire et doit être valide. $label."
       fi
       read -r -p "$label : " value || die "$EX_USAGE" "Saisie interrompue."
     done
@@ -2295,7 +2221,6 @@ cmd_install() {
     warn "Le panel est déjà installé : vérification et mise à niveau, sans perte de configuration."
   fi
   require_game_paths
-  require_game_paths
   if ! confirm "Installer le panel dans $AC_PANEL_HOME (données : $AC_PANEL_DATA) ?"; then
     info "Installation annulée."
     return 0
@@ -2319,7 +2244,6 @@ cmd_update() {
   if [[ -z $(current_release) ]]; then
     die "$EX_PREREQ" "Le panel n'est pas installé. Lancez d'abord « install »."
   fi
-  require_game_paths
   require_game_paths
   if ! confirm "Mettre à jour le panel ?"; then
     info "Mise à jour annulée."
