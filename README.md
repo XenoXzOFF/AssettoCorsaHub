@@ -1,0 +1,235 @@
+<p align="center">
+  <img src="app/static/img/favicon.svg" width="88" alt="Logo d'AssettoServer Manager">
+</p>
+
+<h1 align="center">AssettoServer Manager</h1>
+
+<p align="center">
+  Installez, configurez et administrez un serveur Assetto Corsa
+  <a href="https://github.com/compujuckel/AssettoServer">AssettoServer</a> depuis votre navigateur.
+</p>
+
+<p align="center">
+  <img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-f2c230">
+  <img alt="Python 3.11 ou plus" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
+  <img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-4cc38a">
+</p>
+
+> **État du projet : version 0.1.0, en développement.** Le panel fonctionne, mais tout n'a pas encore été testé sur chaque système. Voir [Compatibilité](#compatibilité) et [Roadmap](#roadmap).
+
+## Sommaire
+
+- [Présentation](#présentation)
+- [Fonctionnalités](#fonctionnalités)
+- [Compatibilité](#compatibilité)
+- [Installation rapide](#installation-rapide)
+- [Essayer sans vrai serveur](#essayer-sans-vrai-serveur)
+- [Créer son premier serveur](#créer-son-premier-serveur)
+- [Configuration](#configuration)
+- [Mettre à jour le panel](#mettre-à-jour-le-panel)
+- [Documentation](#documentation)
+- [Architecture](#architecture)
+- [Sécurité](#sécurité)
+- [Roadmap](#roadmap)
+- [Contribuer](#contribuer)
+- [Licence et remerciements](#licence-et-remerciements)
+
+## Présentation
+
+AssettoServer est un serveur Assetto Corsa orienté conduite libre, avec trafic IA. Il se règle normalement en modifiant des fichiers INI et YAML à la main. AssettoServer Manager remplace ces manipulations par une interface web en français.
+
+Le panel télécharge AssettoServer depuis son dépôt officiel. Vous n'avez pas besoin d'un serveur déjà installé.
+
+**Ce projet est indépendant** d'AssettoServer et de Kunos Simulazioni. Il ne fournit ni voitures ni circuits : vous devez posséder Assetto Corsa pour récupérer leurs données.
+
+![Tableau de bord en mode simulation](assets/screenshots/dashboard.png)
+
+| Trafic IA | Assistant d'installation |
+| --- | --- |
+| ![Trafic IA](assets/screenshots/trafic-ia.png) | ![Assistant d'installation](assets/screenshots/assistant-installation.png) |
+
+Captures réelles de l'interface, prises en mode simulation : le serveur et ses données sont fictifs. Autres vues : [éditeur](assets/screenshots/editeur-configuration.png), [logs](assets/screenshots/logs.png), [sauvegardes](assets/screenshots/sauvegardes.png), [paramètres](assets/screenshots/parametres.png).
+
+## Fonctionnalités
+
+| Domaine | Ce que fait le panel |
+| --- | --- |
+| Installation | Dernière version stable ou version précise, avec progression en direct et test de l'exécutable |
+| Maintenance | Mise à jour, réparation et réinstallation, toujours précédées d'une sauvegarde |
+| Serveur | Démarrage, arrêt propre, redémarrage et détection des arrêts inattendus |
+| Tableau de bord | État, joueurs, voitures IA, circuit, météo, processeur, mémoire et disque |
+| Logs | Recherche, filtre par niveau, actualisation automatique et téléchargement |
+| Console | Commandes envoyées par RCON, l'interface officielle d'AssettoServer |
+| Trafic IA | Édition de `entry_list.ini`, à l'unité ou par groupe |
+| Configuration | Formulaires et éditeurs de texte pour `server_cfg.ini` et `extra_cfg.yml` |
+| Contenu | Inventaire des voitures et circuits, import d'archives ZIP contrôlées |
+| Sauvegardes | Manuelles ou automatiques, avec restauration et export ZIP |
+| Multi-serveur | Plusieurs installations dans un même panel |
+
+Les éditeurs conservent les commentaires et les clés inconnues. Chaque modification est validée, puis une sauvegarde est créée avant l'écriture.
+
+## Compatibilité
+
+| Système | Panel | Serveur AssettoServer | Vérification |
+| --- | --- | --- | --- |
+| Windows 10 / 11 x64 | Oui | Oui | Installation, démarrage et arrêt réels essayés sous Windows 11 |
+| Windows 11 ARM64 | Prévu | Archive x64, par émulation | Pas encore testé |
+| Linux x64 et ARM64 (glibc) | Prévu | Archives officielles disponibles | Pas encore testé |
+| macOS Intel et Apple Silicon | Prévu | **Non : aucune version officielle** | Pas encore testé |
+
+Sur macOS, le panel peut servir à découvrir l'interface en mode simulation. Le serveur de jeu doit tourner sous Windows ou Linux.
+
+**Prérequis :** Python 3.11 ou plus, Git, un accès à GitHub et au moins 500 Mio libres pour AssettoServer, sans compter les voitures et circuits.
+
+## Installation rapide
+
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/XenoXzOFF/AssettoCorsaHub.git
+cd AssettoCorsaHub
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m app set-password
+.\.venv\Scripts\python.exe -m app
+```
+
+### Linux et macOS
+
+```bash
+git clone https://github.com/XenoXzOFF/AssettoCorsaHub.git
+cd AssettoCorsaHub
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m app set-password
+.venv/bin/python -m app
+```
+
+Ouvrez ensuite **<http://127.0.0.1:8420>** et connectez-vous avec le mot de passe choisi (12 caractères au minimum). Pour arrêter le panel, appuyez sur `Ctrl+C`.
+
+L'installation de Python, le démarrage automatique et la désinstallation sont détaillés dans le [guide d'installation](docs/installation.md).
+
+## Essayer sans vrai serveur
+
+Le mode simulation propose l'interface complète avec un faux serveur et ses propres données, dans `data/simulation`. Il ne télécharge pas AssettoServer.
+
+```powershell
+# Windows PowerShell
+$env:ASM_SIMULATION = "1"
+.\.venv\Scripts\python.exe -m app set-password
+.\.venv\Scripts\python.exe -m app
+```
+
+```bash
+# Linux et macOS
+export ASM_SIMULATION=1
+.venv/bin/python -m app set-password
+.venv/bin/python -m app
+```
+
+Fermez le terminal pour revenir au mode normal. Il n'y a pas encore de démonstration en ligne.
+
+## Créer son premier serveur
+
+1. Ouvrez **Installation AssettoServer**, choisissez un dossier vide et cliquez sur **Installer**.
+2. Dans **Contenu > Importer**, ajoutez les données de vos voitures et de votre circuit au format ZIP.
+3. Dans **Configuration générale > Serveur**, choisissez le nom, le circuit et les ports.
+4. Dans **Trafic IA**, remplacez les deux voitures d'exemple par des modèles que vous avez importés.
+5. Dans le **Dashboard**, cliquez sur **Démarrer**.
+
+Si le serveur s'arrête aussitôt, la page **Console et logs** en donne la raison. Le cas le plus courant est `No data.acd found` : les données d'une voiture manquent. Voir le [guide pas à pas](docs/assettoserver-installation.md).
+
+## Configuration
+
+Les réglages du panel se font par variables d'environnement ou dans un fichier `.env` à créer à la racine. Un [modèle prêt à copier](docs/configuration.md#modèle-de-fichier-env) est fourni.
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `ASM_HOST` | `127.0.0.1` | Adresse d'écoute |
+| `ASM_PORT` | `8420` | Port du panel |
+| `ASM_ALLOWED_HOSTS` | `127.0.0.1,localhost` | Noms d'hôte acceptés |
+| `ASM_COOKIE_SECURE` | `0` | Mettre `1` derrière un proxy HTTPS |
+| `ASM_DATA_DIR` | `data/panel` | Base, sauvegardes et logs du panel |
+| `ASM_MAX_UPLOAD_MB` | `2048` | Taille maximale d'une archive importée |
+| `ASM_SIMULATION` | `0` | Active le mode simulation |
+
+Détails et accès distant : [configuration du panel](docs/configuration.md).
+
+## Mettre à jour le panel
+
+Arrêtez le panel, copiez le dossier `data`, puis lancez :
+
+```bash
+git pull
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Sous Windows, remplacez `.venv/bin/python` par `.\.venv\Scripts\python.exe`. La version du panel et celle d'AssettoServer sont indépendantes : AssettoServer se met à jour depuis la page **Installations**.
+
+## Documentation
+
+| Guide | Contenu |
+| --- | --- |
+| [Accueil](docs/index.md) | Par où commencer |
+| [Installation](docs/installation.md) | Windows, Linux, macOS, démarrage automatique |
+| [Configuration](docs/configuration.md) | Fichier `.env` et accès distant |
+| [Installer AssettoServer](docs/assettoserver-installation.md) | De l'assistant au premier démarrage |
+| [Gérer le serveur](docs/server-management.md) | Démarrage, états, logs et console |
+| [Trafic IA](docs/ai-traffic.md) | Voitures, modes IA et densité |
+| [Éditeurs](docs/config-editors.md) | Fichiers INI et YAML |
+| [Sauvegardes](docs/backups.md) | Création, restauration, conservation |
+| [Sécurité](docs/security.md) | Protections, permissions et HTTPS |
+| [Dépannage](docs/troubleshooting.md) | Problèmes fréquents |
+| [FAQ](docs/faq.md) | Questions courantes |
+| [API REST](docs/api.md) | Toutes les routes |
+| [Développement](docs/development.md) | Architecture, tests et outils |
+| [Contribution](docs/contributing.md) | Proposer une modification |
+
+## Architecture
+
+```text
+Navigateur  --  JavaScript sans framework
+     |   REST + Server-Sent Events
+app/api       Routes FastAPI, session et CSRF
+app/panel.py  Opérations combinant plusieurs services
+app/services  Installation, processus, INI, YAML, sauvegardes, logs
+app/core      Réglages, erreurs, chemins, SQLite
+```
+
+Les fichiers du serveur restent la référence : le panel les relit au lieu d'en garder une copie dans sa base. Voir [Développement](docs/development.md).
+
+## Sécurité
+
+- Le panel n'écoute que sur votre machine par défaut.
+- Le mot de passe est haché avec Argon2id, et les tentatives de connexion sont limitées.
+- Les sessions utilisent un cookie `HttpOnly` et un jeton CSRF.
+- Les archives sont contrôlées avant extraction, et aucune commande ne passe par un shell.
+- Le panel n'a pas besoin des droits administrateur : **ne le lancez pas en root**.
+
+N'ouvrez jamais le port 8420 directement sur Internet. Utilisez un VPN ou un proxy HTTPS, comme expliqué dans le [guide de sécurité](docs/security.md).
+
+## Roadmap
+
+- [x] Installation et mise à jour d'AssettoServer
+- [x] Gestion du processus, des logs et de la console RCON
+- [x] Éditeurs INI et YAML, trafic IA
+- [x] Sauvegardes et restauration
+- [x] Authentification et mode simulation
+- [ ] Validation complète de l'interface dans un navigateur
+- [ ] Tests automatisés sous Linux, Windows et macOS
+- [ ] Scripts d'installation
+- [ ] Démonstration en ligne et page de présentation
+- [ ] Traduction anglaise
+- [ ] Versions publiées automatiquement
+
+Les cases cochées désignent des fonctions couvertes par les tests automatisés du dépôt, exécutés sous Windows.
+
+## Contribuer
+
+Les [rapports de bug et propositions](https://github.com/XenoXzOFF/AssettoCorsaHub/issues) sont les bienvenus. Lisez d'abord le [guide de contribution](docs/contributing.md).
+
+## Licence et remerciements
+
+Projet distribué sous [licence MIT](LICENSE).
+
+Merci à l'équipe d'[AssettoServer](https://github.com/compujuckel/AssettoServer), sans qui ce panel n'aurait pas d'objet, et aux projets FastAPI, Uvicorn, Pydantic, PyYAML, psutil, HTTPX et argon2-cffi.
