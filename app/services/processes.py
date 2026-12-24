@@ -60,6 +60,7 @@ class ProcessManager:
         self._lock = threading.RLock()
         self._processes: dict[int, psutil.Process] = {}
         self._watchers: dict[int, threading.Thread] = {}
+        self._scans: dict[int, float] = {}
 
     def output_path(self, installation_id: int) -> Path:
         """Fichier recevant la sortie du dernier démarrage."""
@@ -79,8 +80,13 @@ class ProcessManager:
             process.create_time(),
         )
 
-    def find(self, installation_id: int, path: Path) -> psutil.Process | None:
-        """Retrouve le processus actif, même lancé hors du panel."""
+    def find(
+        self, installation_id: int, path: Path, scan_after: float = 0
+    ) -> psutil.Process | None:
+        """Retrouve le processus actif, même lancé hors du panel.
+
+        Parcourir tous les processus est long : scan_after espace ce parcours.
+        """
         with self._lock:
             known = self._processes.get(installation_id)
             if known and _alive(known):
@@ -99,6 +105,9 @@ class ProcessManager:
             executable = find_executable(path)
             if executable is None:
                 return None
+            if time.monotonic() - self._scans.get(installation_id, float("-inf")) < scan_after:
+                return None
+            self._scans[installation_id] = time.monotonic()
             expected = os.path.normcase(executable.resolve())
             for process in psutil.process_iter(["exe"]):
                 exe = process.info["exe"]
@@ -238,7 +247,7 @@ class ProcessManager:
 
     def status(self, installation_id: int, path: Path) -> dict:
         """État courant et consommation du serveur."""
-        process = self.find(installation_id, path)
+        process = self.find(installation_id, path, scan_after=10)
         if process:
             try:
                 memory = process.memory_info().rss

@@ -97,7 +97,7 @@ def test_without_link_the_panel_serves_the_files(server, downloads):
     partial = httpx.get(data["track"]["url"], headers={"Range": "bytes=0-3"}, trust_env=False)
     assert partial.status_code == 206 and partial.content == b"PK\x03\x04"
     base = f"http://127.0.0.1:{port}"
-    for path in ("/", "/contenu/1/cars/..%2F..%2Fpanel.db", "/contenu/1/autre/a.zip", "/api/session"):
+    for path in ("/", "/contenu/1/cars/..%2F..%2Fpanel.db", "/contenu/1/x/a.zip", "/api/live"):
         assert httpx.get(base + path, trust_env=False).status_code == 404
     state = downloads.describe(1, server)
     assert [car["problem"] for car in state["cars"]] == ["original", None, "incomplete"]

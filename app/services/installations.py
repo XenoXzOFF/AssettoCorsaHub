@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import shutil
 import sqlite3
+import time
 from pathlib import Path
 
 from app.core.database import Database, now
@@ -13,6 +14,8 @@ from app.core.paths import validate_install_dir
 from app.services.installer import find_executable, read_marker
 
 _LOG_VERSION = re.compile(r"AssettoServer v?(\d+\.\d+[0-9A-Za-z.+-]*)")
+# Version lue dans les journaux, gardée une minute : l'état en direct la demande souvent.
+_read_versions: dict[Path, tuple[float, str | None]] = {}
 
 
 class NotFoundError(PanelError):
@@ -24,7 +27,14 @@ def detect_version(path: Path) -> str | None:
     """Version connue par le panel, sinon celle lue dans les derniers journaux."""
     if version := read_marker(path).get("version"):
         return str(version)
-    logs = path / "logs"
+    read_at, known = _read_versions.get(path, (float("-inf"), None))
+    if time.monotonic() - read_at > 60:
+        known = _version_from_logs(path / "logs")
+        _read_versions[path] = (time.monotonic(), known)
+    return known
+
+
+def _version_from_logs(logs: Path) -> str | None:
     if not logs.is_dir():
         return None
     files = sorted(logs.glob("*.txt"), key=lambda f: f.stat().st_mtime, reverse=True)
