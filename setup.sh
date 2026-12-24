@@ -37,7 +37,7 @@ export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 # =============================================================================
 # 2. OPTIONS ET CONSTANTES
 # =============================================================================
-readonly SCRIPT_VERSION="1.0.0"
+readonly SCRIPT_VERSION="1.0.1"
 readonly BACKUP_FORMAT="1"
 readonly LOCK_FILE="/run/lock/ac-panel-setup.lock"
 readonly LOG_FILE="/var/log/ac-panel-setup.log"
@@ -600,7 +600,7 @@ check_game_path() {
   local path="$2" name
   GAME_PATH_ERROR=""
   if [[ $path != /* ]]; then
-    GAME_PATH_ERROR="un chemin absolu est attendu (commençant par /)"
+    GAME_PATH_ERROR="un chemin absolu est attendu, reçu : $(printf '%q' "$path")"
     return 1
   fi
   if [[ ! -d $path ]]; then
@@ -626,6 +626,28 @@ check_game_path() {
   return 1
 }
 
+# Nettoie une saisie : séquences de touches, caractères invisibles, espaces,
+# guillemets, « ~ », « / » oublié, ou fichier donné à la place de son dossier.
+# Résultat : NORMALIZED_PATH.
+NORMALIZED_PATH=""
+normalize_game_path() {
+  local value="$1" home char sequence=$'\e''[[O][0-9;]*[A-Za-z~]'
+  while [[ $value =~ $sequence ]]; do value="${value/"${BASH_REMATCH[0]}"/}"; done
+  value="${value//[[:cntrl:]]/}"
+  for char in $'\u00a0' $'\u200b' $'\ufeff'; do value="${value//"$char"/ }"; done
+  value="${value#"${value%%[![:space:]]*}"}"
+  value="${value%"${value##*[![:space:]]}"}"
+  if [[ $value =~ ^\"(.*)\"$ || $value =~ ^\'(.*)\'$ ]]; then value="${BASH_REMATCH[1]}"; fi
+  if [[ $value =~ ^[~](/|$) ]]; then
+    home="$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6 || true)"
+    value="${home:-/root}${value:1}"
+  elif [[ -n $value && $value != /* && -e /$value ]]; then
+    value="/$value"
+  fi
+  if [[ $value == /* && -f $value ]]; then value="$(dirname -- "$value")"; fi
+  NORMALIZED_PATH="$value"
+}
+
 # Exige les trois chemins du serveur de jeu : demandés en mode interactif,
 # erreur bloquante sinon. Aucune valeur n'est proposée ni déduite.
 require_game_paths() {
@@ -637,13 +659,17 @@ require_game_paths() {
       AC_SERVER_CFG_DIR) label="Chemin exact du dossier cfg (contient server_cfg.ini)" ;;
       *) label="Chemin exact du dossier content (contient cars et tracks)" ;;
     esac
-    value="${!key}"
+    normalize_game_path "${!key}"
+    value="$NORMALIZED_PATH"
     while [[ -z $value ]] || ! check_game_path "$key" "$value"; do
       if [[ -n $value ]]; then error "$key refusé : $GAME_PATH_ERROR"; fi
       if ! is_interactive; then
         die "$EX_PREREQ" "$key est obligatoire et doit être valide. $label."
       fi
-      read -r -p "$label : " value || die "$EX_USAGE" "Saisie interrompue."
+      # -e : édition de ligne et complétion avec Tab.
+      read -e -r -p "$label : " value || die "$EX_USAGE" "Saisie interrompue."
+      normalize_game_path "$value"
+      value="$NORMALIZED_PATH"
     done
     printf -v "$key" '%s' "$value"
   done
@@ -654,21 +680,63 @@ require_game_paths() {
   for key in "${GAME_PATH_KEYS[@]}"; do info "$key = ${!key}"; done
 }
 
-# Signale les accès manquants sans jamais modifier les permissions du jeu.
-# Retourne 1 si au moins un accès manque.
-check_game_access() {
-  local key flag status=0 flags
-  for key in "${GAME_PATH_KEYS[@]}"; do
-    flags=(-r -x)
-    if [[ $AC_SERVER_ACCESS == rw && $key == AC_SERVER_CFG_DIR ]]; then flags+=(-w); fi
-    for flag in "${flags[@]}"; do
-      if ! runuser -u "$AC_PANEL_USER" -- test "$flag" "${!key}"; then
-        warn "$AC_PANEL_USER n'a pas l'accès « ${flag#-} » à ${!key}. Accordez-le vous-même : le script ne modifie pas ce dossier."
-        status=1
-      fi
+# Vérifie, sous l'identité du panel, l'accès à tout le contenu d'un dossier.
+# $1 = clé, $2 = ro|rw.
+game_accessible() (
+  local refused filter=(! -readable -o -type d ! -executable)
+  if [[ $2 == rw ]]; then filter+=(-o ! -writable); fi
+  # find échoue si son répertoire courant (/root par exemple) est interdit.
+  cd / || exit 1
+  refused="$(runuser -u "$AC_PANEL_USER" -- find "${!1}" ! -type l \( "${filter[@]}" \) -print -quit 2>/dev/null)" || exit 1
+  [[ -z $refused ]]
+)
+
+print_command() {
+  printf '  sudo'
+  printf ' %q' "$@"
+  printf '\n'
+}
+
+# Passe à $1 (affichage ou exécution) les commandes ACL strictement nécessaires :
+# traversée des dossiers parents, puis accès à cfg et content.
+game_acl() {
+  local run="$1" key parent rights
+  for key in AC_SERVER_CFG_DIR AC_SERVER_CONTENT_DIR; do
+    rights=rX
+    if [[ $key == AC_SERVER_CFG_DIR && $AC_SERVER_ACCESS == rw ]]; then rights=rwX; fi
+    if game_accessible "$key" "$([[ $rights == rwX ]] && printf rw || printf ro)"; then continue; fi
+    parent="${!key%/*}"
+    while [[ -n $parent ]]; do
+      if [[ $(stat -c %A -- "$parent") != *[xt] ]]; then "$run" setfacl -m "u:$AC_PANEL_USER:x" "$parent" || return 1; fi
+      parent="${parent%/*}"
     done
+    "$run" setfacl -R -m "u:$AC_PANEL_USER:$rights" "${!key}" || return 1
+    "$run" setfacl -R -d -m "u:$AC_PANEL_USER:$rights" "${!key}" || return 1
   done
-  return "$status"
+}
+
+game_access_complete() {
+  game_accessible AC_SERVER_CFG_DIR "$AC_SERVER_ACCESS" && game_accessible AC_SERVER_CONTENT_DIR ro
+}
+
+# Les permissions du jeu ne changent qu'après un accord explicite au clavier :
+# --yes ne suffit pas. Sans lecture possible, le panel ne pourrait pas démarrer.
+ensure_game_access() {
+  step "Vérification de l'accès aux dossiers du jeu" "$EX_PREREQ"
+  if game_access_complete; then return 0; fi
+  warn "L'utilisateur $AC_PANEL_USER n'a pas tous les accès nécessaires. Commandes à exécuter (paquet acl) :"
+  game_acl print_command >&2
+  if is_interactive && confirm "Exécuter ces commandes maintenant ? Elles ajoutent des droits, sans en retirer"; then
+    install_packages acl
+    game_acl run_logged
+    if ! game_access_complete; then die "$EX_PREREQ" "Accès toujours refusé à $AC_PANEL_USER : vérifiez les droits de ces dossiers."; fi
+    info "Accès accordés à $AC_PANEL_USER."
+    return 0
+  fi
+  if ! game_accessible AC_SERVER_CFG_DIR ro || ! game_accessible AC_SERVER_CONTENT_DIR ro; then
+    die "$EX_PREREQ" "Le panel ne pourrait pas lire le serveur de jeu. Exécutez les commandes ci-dessus, puis relancez setup.sh."
+  fi
+  warn "Le panel restera en lecture seule sur cfg tant que ces commandes n'auront pas été exécutées."
 }
 
 has_nested_mount() {
@@ -2237,6 +2305,7 @@ cmd_install() {
     return 0
   fi
   prepare_host
+  ensure_game_access
   deploy
   show_admin_password
   info "Panel accessible sur $AC_PANEL_HOST:$AC_PANEL_PORT"
@@ -2245,7 +2314,6 @@ cmd_install() {
   else
     info "Accès distant : reverse proxy HTTPS ou tunnel SSH. Le pare-feu n'a pas été modifié."
   fi
-  check_game_access || true
 }
 
 # =============================================================================
@@ -2261,6 +2329,7 @@ cmd_update() {
     return 0
   fi
   prepare_host
+  ensure_game_access
   deploy
 }
 
@@ -2558,7 +2627,7 @@ cmd_doctor() {
     fi
   done
   if ((value == 0)) && getent passwd "$AC_PANEL_USER" >/dev/null; then
-    if check_game_access; then report OK "Accès au serveur de jeu ($AC_SERVER_ACCESS)"; else report WARN "Accès au serveur de jeu incomplet pour $AC_PANEL_USER"; fi
+    if game_accessible AC_SERVER_CFG_DIR "$AC_SERVER_ACCESS" && game_accessible AC_SERVER_CONTENT_DIR ro; then report OK "Accès au serveur de jeu ($AC_SERVER_ACCESS)"; else report WARN "Accès au serveur de jeu incomplet pour $AC_PANEL_USER"; fi
   fi
   if ((DOCTOR_ERRORS > 0)); then
     printf '\n%d erreur(s) détectée(s).\n' "$DOCTOR_ERRORS"
