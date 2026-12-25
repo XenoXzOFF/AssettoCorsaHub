@@ -212,7 +212,10 @@ class Updater:
                 except UpdateError as failure:
                     logger.error("Dépendances d'origine : %s", failure)
             restart()
-            self.report(100, f"{exc} L'ancienne version a été remise en place.", "error")
+            result = "L'ancienne version a été remise en place."
+            if not healthy(self.version()):
+                result = "L'ancienne version, remise en place, ne répond pas : voir les logs."
+            self.report(100, f"{exc} {result}", "error")
             return False
         # Garde le suivi Git cohérent pour un dossier cloné.
         self._git("fetch", "--depth", "1", "origin", "tag", self.tag)

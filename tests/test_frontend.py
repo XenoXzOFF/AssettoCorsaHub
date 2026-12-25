@@ -19,7 +19,9 @@ def test_index_and_assets_are_served(tmp_path):
         assert page.status_code == 200
         assert "script-src" not in page.text and "<style" not in page.text
         for asset in re.findall(r'(?:src|href)="(/static/[^"]+)"', page.text):
-            assert client.get(asset).status_code == 200, asset
+            response = client.get(asset)
+            assert response.status_code == 200, asset
+            assert response.headers["cache-control"] == "no-cache", asset
 
 
 def test_imported_names_are_exported():

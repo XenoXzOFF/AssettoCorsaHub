@@ -60,6 +60,10 @@ def exercise(page: Page) -> None:
     page.get_by_role("button", name="Sauvegarder", exact=True).click()
     page.get_by_text("Sauvegarde créée").wait_for()
 
+    open_page(page, "server")
+    page.get_by_role("button", name="Diagnostiquer").click()
+    page.locator(".diagnostic li").first.wait_for()
+
     open_page(page, "traffic")
     page.get_by_role("button", name="Ajouter une voiture").click()
     dialog = page.locator("dialog")
@@ -79,13 +83,36 @@ def exercise(page: Page) -> None:
     page.get_by_text("Ligne 2").wait_for()
 
 
+def first_launch(page: Page) -> None:
+    """Crée le compte dans le navigateur, puis se déconnecte et se reconnecte."""
+    page.get_by_role("button", name="Continuer").click()
+    page.get_by_text("Votre machine").wait_for()
+    page.get_by_role("button", name="Continuer").click()
+    page.get_by_label("Nom").fill("admin")
+    field = page.get_by_label("Mot de passe", exact=True)
+    field.fill(PASSWORD)
+    page.get_by_role("button", name="Afficher le mot de passe").first.click()
+    assert field.get_attribute("type") == "text"
+    page.screenshot(path=OUTPUT / "premier-lancement.png")
+    page.get_by_label("Confirmation").fill(PASSWORD)
+    page.get_by_role("button", name="Créer le compte").click()
+    page.wait_for_selector(".page h1")
+    assert "setup" not in page.url
+    page.get_by_role("button", name="Se déconnecter").click()
+    page.get_by_role("button", name="Se connecter").wait_for()
+    page.get_by_label("Nom").fill("admin")
+    page.get_by_label("Mot de passe administrateur").fill(PASSWORD)
+    page.get_by_role("button", name="Se connecter").click()
+    page.wait_for_selector(".page h1")
+
+
 def main(argv: list[str]) -> int:
     channel = argv[0] if argv else "msedge"
     # Dossier public sous Windows : le nom de session n'apparaît pas à l'image.
     data_dir = Path(tempfile.mkdtemp(prefix="asm-", dir=os.environ.get("PUBLIC")))
     app = create_app(Settings(data_dir=data_dir, port=PORT, simulation=True))
     panel = app.state.panel
-    panel.auth.set_password(PASSWORD)
+    code = panel.setup.code()
     server = uvicorn.Server(
         uvicorn.Config(app, port=PORT, log_level="warning", timeout_graceful_shutdown=2)
     )
@@ -104,10 +131,8 @@ def main(argv: list[str]) -> int:
             page = browser.new_page(viewport=size, locale="fr-FR", reduced_motion="reduce")
             page.set_default_timeout(15_000)
             page.on("pageerror", lambda error: problems.append(f"exception : {error}"))
-            page.goto(f"http://127.0.0.1:{PORT}/")
-            page.get_by_label("Mot de passe administrateur").fill(PASSWORD)
-            page.get_by_role("button", name="Se connecter").click()
-            page.wait_for_selector(".page h1")
+            page.goto(f"http://127.0.0.1:{PORT}/#/setup/{code}")
+            first_launch(page)
             # Avant ce point, un refus de connexion serait normal.
             page.on(
                 "console",

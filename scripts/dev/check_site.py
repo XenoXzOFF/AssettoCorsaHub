@@ -26,6 +26,10 @@ DEMO_PAGES = (
 ).split()
 
 REVEALED = ".feature, .list, .commands, .install .table, footer"
+DESCRIBE = (
+    "nodes => nodes.map(n => `${n.tagName}.${n.className} haut ${n.getBoundingClientRect().top} "
+    "hauteur ${n.offsetHeight} défilement ${scrollY}/${document.documentElement.scrollHeight}`)"
+)
 
 
 def count_hidden(page: Page) -> int:
@@ -35,6 +39,10 @@ def count_hidden(page: Page) -> int:
         page.evaluate("y => window.scrollTo({ top: y, behavior: 'instant' })", y)
         page.wait_for_timeout(60)
     page.wait_for_timeout(200)
+    # Un bloc traversé trop vite doit apparaître dès qu'on s'arrête dessus.
+    for index in reversed(range(page.locator(f":is({REVEALED}):not(.seen)").count())):
+        page.locator(f":is({REVEALED}):not(.seen)").nth(index).scroll_into_view_if_needed()
+        page.wait_for_timeout(500)
     return page.locator(f":is({REVEALED}):not(.seen)").count()
 
 
@@ -143,7 +151,8 @@ def main(argv: list[str]) -> int:
                 page.goto(f"{base}/{path}")
                 hidden = count_hidden(page)
                 if hidden:
-                    problems.append(f"/{path} : {hidden} éléments restent masqués")
+                    left = page.locator(f":is({REVEALED}):not(.seen)").evaluate_all(DESCRIBE)
+                    problems.append(f"/{path} à {width} px, éléments masqués : {left}")
                 actual = page.evaluate("document.documentElement.scrollWidth")
                 if actual > width:
                     problems.append(f"/{path} déborde : {actual} px pour {width}")

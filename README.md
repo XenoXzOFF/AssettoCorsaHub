@@ -192,6 +192,8 @@ Sous Windows, remplacez `.venv/bin/python` par `.\.venv\Scripts\python.exe`. La 
 | [Dépannage](docs/troubleshooting.md) | Problèmes fréquents |
 | [FAQ](docs/faq.md) | Questions courantes |
 | [API REST](docs/api.md) | Toutes les routes |
+| [Architecture et plan](docs/architecture.md) | Principes, limites et phases à venir |
+| [Audit](AUDIT.md) | Problèmes trouvés, corrigés et ouverts |
 | [Développement](docs/development.md) | Architecture, tests et outils |
 | [Contribution](docs/contributing.md) | Proposer une modification |
 
@@ -230,7 +232,12 @@ N'ouvrez jamais le port 8420 directement sur Internet. Utilisez un VPN ou un pro
 - [x] Script d'installation Windows
 - [x] Scripts d'installation Linux et macOS
 - [x] Service système Linux, avec compte dédié ou root
-- [ ] Tests sous Linux et macOS : workflow écrit, à exécuter
+- [x] Assistant de premier lancement et diagnostic de connexion
+- [ ] Interface entièrement en direct, sans rechargement
+- [ ] Page des mises à jour du panel (l'API existe déjà)
+- [ ] Courses, chronos et résultats
+- [ ] Plusieurs utilisateurs et permissions par serveur
+- [ ] Tests sous Linux et macOS : workflow écrit, tous les essais doivent encore réussir
 - [ ] Mise en ligne du site et de la démo : workflow écrit, à activer
 - [ ] Releases automatiques : workflow écrit, à valider avec une première version
 - [ ] Image Docker

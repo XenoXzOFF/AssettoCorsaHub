@@ -207,6 +207,8 @@ def test_log_filters(tmp_path):
 def test_rcon_protocol():
     listener = socket.create_server(("127.0.0.1", 0))
 
+    received = []
+
     def packet(request_id, kind, body):
         payload = struct.pack("<ii", request_id, kind) + body + b"\x00"
         return struct.pack("<i", len(payload)) + payload
@@ -218,7 +220,7 @@ def test_rcon_protocol():
                 accepted = b"secret" in connection.recv(1024)
                 connection.sendall(packet(1 if accepted else -1, 2, b""))
                 if accepted and expected == b"secret":
-                    connection.recv(1024)
+                    received.append(connection.recv(1024))
                     connection.sendall(packet(2, 0, b"bonjour"))
                     time.sleep(0.6)
 
@@ -226,6 +228,8 @@ def test_rcon_protocol():
     port = listener.getsockname()[1]
     with listener:
         assert rcon.execute(port, "secret", "/help") == "bonjour"
+        # AssettoServer refuse en RCON le « / » utilisé dans le tchat.
+        assert b"help" in received[0] and b"/help" not in received[0]
         with pytest.raises(rcon.RconError, match="refusé"):
             rcon.execute(port, "faux", "/help")
 
@@ -285,14 +289,16 @@ def test_interface_only_calls_existing_routes(admin):
     checked = 0
     for script in folder.glob("*.js"):
         text = script.read_text("utf-8")
+        # Chemin d'un journal, construit avant l'appel dans la page des logs.
+        text = text.replace("`${file}", "`${base}/logs/X")
         for call in re.findall(r"(?:api|stream|downloadUrl)\([`\"]([^`\"]+)[`\"]", text):
             path = re.sub(r"\$\{(context\.)?base\}", "/installations/X", call.split("?")[0])
             path = "/api" + re.sub(r"\$\{(?:[^{}]|\{[^}]*\})*\}", "X", path)
-                   pattern = re.escape(path).replace("X", "[^/]+")
+            pattern = re.escape(path).replace("X", "[^/]+")
             known = any(
                 re.fullmatch(pattern, route) or re.fullmatch(route.replace("X", "[^/]+"), path)
                 for route in routes
             )
-     assert known, f"{script.name} : {path}"
+            assert known, f"{script.name} : {path}"
             checked += 1
     assert checked > 30

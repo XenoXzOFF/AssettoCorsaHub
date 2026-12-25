@@ -80,6 +80,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def security_headers(request: Request, call_next):
         response = await call_next(request)
         response.headers.update(SECURITY_HEADERS)
+        if request.url.path.startswith("/static/"):
+            # Sans cette règle, un navigateur garderait l'ancienne interface après une mise à jour.
+            response.headers["Cache-Control"] = "no-cache"
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         return response

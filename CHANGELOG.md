@@ -21,3 +21,14 @@ Ce fichier suit le [versionnement sémantique](https://semver.org/lang/fr/). Il 
 - Page Documentation dans la démo, sommaire et navigation entre guides sur le site.
 - Animations de l'interface et du site, désactivées si le système demande moins de mouvement.
 - Documentation en français.
+- Assistant de premier lancement, protégé par un code à usage unique.
+- Mise à jour du panel avec sauvegarde et retour arrière (API et scripts, page à venir).
+- Diagnostic de connexion des joueurs : TCP, UDP, HTTP et dernière tentative du journal.
+- Ports libres attribués à chaque nouveau serveur, démarrage refusé en cas de conflit.
+- Audit et plan de développement.
+
+### Corrigé
+
+- État du serveur figé sur le tableau de bord.
+- Commandes de console refusées quand elles commençaient par `/`.
+- Interface d'une ancienne version gardée par le navigateur après une mise à jour.

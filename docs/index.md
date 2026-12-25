@@ -27,6 +27,7 @@ AssettoServer Manager est un panneau web qui installe et administre des serveurs
 - [Environnement de développement](development.md)
 - [Contribuer](contributing.md)
 - [API REST](api.md)
+- [Architecture et plan](architecture.md)
 
 ## Vocabulaire
 

@@ -36,6 +36,7 @@ ORDER = (
     "development",
     "contributing",
     "api",
+    "architecture",
 )
 DEMO_CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
